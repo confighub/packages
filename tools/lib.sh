@@ -52,9 +52,9 @@ package_version() {
 }
 
 # version_of <upstream version>: the package version for an upstream version,
-# which is the same without a leading "v".
+# which is the same, with a leading "v" added when upstream writes none.
 version_of() {
-  echo "${1#v}"
+  echo "v${1#v}"
 }
 
 # set_versions <name> <upstream version>: records the upstream version in

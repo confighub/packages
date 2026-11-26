@@ -7,7 +7,7 @@ from: Argo CD, Flux, Sveltos, and more to come. Each directory under
 
 ```bash
 cub package install argocd --space argocd-base --namespace argocd
-cub package install flux:2.10.1 --space flux-base --namespace flux-system
+cub package install flux:v2.10.1 --space flux-base --namespace flux-system
 ```
 
 A package's version is the version of the software it installs. A nightly

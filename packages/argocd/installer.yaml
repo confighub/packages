@@ -3,7 +3,7 @@ kind: Package
 metadata:
   name: argocd
 installerMetadata:
-  version: 3.6.3
+  version: v3.6.3
   kubeVersion: ">= 1.28"
 spec:
   bases:

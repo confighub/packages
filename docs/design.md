@@ -72,10 +72,15 @@ traced to the commit that made it.
 
 ## Versions
 
-A package's version is its upstream's version without a leading `v`: Flux
-v2.10.1 is `flux:2.10.1`. `upstream.yaml` holds upstream's spelling and
-`installer.yaml` the package's; `tools/update` sets both and `tools/test`
-checks they agree.
+A package's version is its upstream's version, with a leading `v` as in
+every ConfigHub version: Flux v2.10.1 is `flux:v2.10.1`. An upstream that
+writes its versions without the `v` gets one added. `upstream.yaml` holds
+upstream's spelling and `installer.yaml` the package's; `tools/update` sets
+both and `tools/test` checks they agree.
+
+The first publish, on 2026-11-26, tagged the three packages without the `v`
+(`argocd:3.6.3`, `flux:2.10.1`, `sveltos:1.18.0`). Those tags stay, beside
+the `v` tags of the same versions.
 
 Only the newest upstream release is tracked. A version is published once and
 never overwritten.
@@ -155,8 +160,8 @@ name, how values map to components, and what to do with hooks and CRDs.
 
 1. **Repackaging between upstream releases.** The package version equals the
    upstream version, so a fix to the package alone has no version of its own.
-   Semver build metadata (`3.6.3+1`) is not a valid OCI tag, and a prerelease
-   (`3.6.3-1`) sorts below `3.6.3`. Until this is decided, a package-only
+   Semver build metadata (`v3.6.3+1`) is not a valid OCI tag, and a prerelease
+   (`v3.6.3-1`) sorts below `v3.6.3`. Until this is decided, a package-only
    change ships with the next upstream release.
 2. **Older release lines.** Only the newest release is tracked. Argo CD
    maintains three minor lines at a time; patch releases of the older two are

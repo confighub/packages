@@ -4,18 +4,19 @@ Each milestone ships on its own.
 
 ## 1. Repository, tooling and the first three packages
 
-Done 2026-11-26. `argocd` 3.6.3, `flux` 2.10.1 and `sveltos` 1.18.0
+Done 2026-11-26. `argocd` v3.6.3, `flux` v2.10.1 and `sveltos` v1.18.0
 render with installer v0.6.1. The update, test, publish and nightly scripts
 were run on a laptop: publish against a local registry, nightly against a
 scratch copy with one outdated package and one failing package.
 
 The `argocd` package was imported from `packages/argocd` in
-[confighub/installer](https://github.com/confighub/installer) at 3.4.2.
+[confighub/installer](https://github.com/confighub/installer) at v3.4.2.
 
 ## 2. First publish
 
-Done 2026-11-26. `argocd:3.6.3`, `flux:2.10.1` and `sveltos:1.18.0` are on
-GHCR, public and signed by the publish workflow. A dispatched nightly run with
+Done 2026-11-26. `argocd:v3.6.3`, `flux:v2.10.1` and `sveltos:v1.18.0` are
+on GHCR, public and signed by the publish workflow, beside the tags without
+the `v` that the first publish made. A dispatched nightly run with
 nothing to update passed.
 
 Left:

@@ -3,7 +3,7 @@ kind: Package
 metadata:
   name: flux
 installerMetadata:
-  version: 2.10.1
+  version: v2.10.1
 spec:
   bases:
     - name: default
