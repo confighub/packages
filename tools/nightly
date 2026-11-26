@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Copyright (C) ConfigHub, Inc.
+# SPDX-License-Identifier: MIT
+#
+# Moves every package to the newest version of its upstream. For each package
+# whose upstream has a newer version: tools/update, then tools/test, then a
+# commit of the package's directory, one commit per package. A package whose
+# update or test fails is put back as it was and reported, and the others
+# carry on.
+#
+# It commits to the current branch and pushes nothing. The nightly workflow
+# pushes the commits and runs tools/publish.
+#
+# With OPEN_ISSUES=true, a failure opens an issue (needs gh), unless one with
+# the same title is open already.
+#
+# Exits 1 when any package failed.
+#
+# Usage: tools/nightly
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+cd "$REPO_ROOT"
+[ -z "$(git status --porcelain -- packages)" ] || die "packages/ has uncommitted changes"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+failed=()
+
+# restore <package>: puts the package's directory back as committed.
+restore() {
+  git checkout --quiet -- "packages/$1"
+  git clean --quiet -fd -- "packages/$1"
+}
+
+# report <package> <upstream version> <log file>
+report() {
+  local name=$1 version=$2 log=$3
+  failed+=("$name")
+  echo "FAIL: ${name}: update to ${version} failed" >&2
+  sed 's/^/  /' "$log" >&2
+  [ "${OPEN_ISSUES:-false}" = "true" ] || return 0
+  local title="${name}: update to ${version} failed"
+  if [ -z "$(gh issue list --state open --search "\"${title}\" in:title" --json number --jq '.[].number')" ]; then
+    {
+      echo "The nightly update of \`${name}\` to upstream ${version} failed, so the package stays at $(upstream_field "$name" version)."
+      echo
+      echo "Reproduce with \`tools/update ${name} ${version} && tools/test ${name}\`."
+      echo
+      echo '```'
+      tail -c 6000 "$log"
+      echo '```'
+    } | gh issue create --title "$title" --body-file - >/dev/null
+  fi
+}
+
+for name in $(all_packages); do
+  log="${work}/${name}.log"
+  if ! latest="$(tools/latest "$name" 2> "$log")"; then
+    report "$name" "the newest version" "$log"
+    continue
+  fi
+  if [ "$latest" = "$(upstream_field "$name" version)" ]; then
+    echo "${name}: at ${latest}, the newest"
+    continue
+  fi
+  if tools/update "$name" "$latest" > "$log" 2>&1 && tools/test "$name" >> "$log" 2>&1; then
+    git add -- "packages/${name}"
+    git commit --quiet -m "${name}: update to ${latest}"
+    echo "${name}: updated to ${latest}"
+  else
+    restore "$name"
+    report "$name" "$latest" "$log"
+  fi
+done
+
+if [ "${#failed[@]}" -gt 0 ]; then
+  echo "failed: ${failed[*]}" >&2
+  exit 1
+fi

@@ -1,0 +1,41 @@
+apiVersion: installer.confighub.com/v1alpha1
+kind: Package
+metadata:
+  name: sveltos
+installerMetadata:
+  version: 1.18.0
+spec:
+  bases:
+    - name: default
+      path: bases/default
+      default: true
+      description: |
+        Sveltos as upstream's manifest.yaml installs it in a management
+        cluster: every controller, their CRDs and RBAC. Upstream installs
+        into the projectsveltos namespace.
+  components:
+    - name: dashboard
+      path: components/dashboard
+      description: The Sveltos dashboard, from upstream's dashboard-manifest.yaml.
+  # manifest.yaml holds ServiceMonitors for the controllers' metrics, so the
+  # cluster needs the Prometheus Operator's ServiceMonitor CRD before it is
+  # applied.
+  externalRequires:
+    - kind: CRD
+      name: servicemonitors.monitoring.coreos.com
+  transformers:
+    # The manifests name projectsveltos in the Namespace, in every namespaced
+    # resource and in the subjects of their ClusterRoleBindings.
+    - toolchain: Kubernetes/YAML
+      whereResource: ""
+      description: Set the namespace on every namespaced resource and on RBAC subjects.
+      invocations:
+        - name: set-namespace
+          args: ["{{ .Namespace }}"]
+  validators:
+    - toolchain: Kubernetes/YAML
+      description: Default validators applied at the end of every render.
+      invocations:
+        - name: vet-schemas
+        - name: vet-merge-keys
+        - name: vet-format

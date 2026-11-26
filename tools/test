@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Copyright (C) ConfigHub, Inc.
+# SPDX-License-Identifier: MIT
+#
+# Tests packages by rendering them the way an operator would, with `installer
+# setup`, which also runs each package's validators. No ConfigHub server and no
+# cluster are needed. For each package:
+#
+#   - upstream.yaml and installer.yaml name the same version
+#   - every base renders with the package's default components
+#   - every base renders with all the components that are valid for it
+#   - the package bundles into a .tgz
+#   - the package's own test.sh passes, when it has one. It is run with
+#     INSTALLER set, and RENDERS naming a directory that holds each render
+#     above as <base>-default/ and <base>-all/ (installer work-dirs, with the
+#     manifests in out/manifests/).
+#
+# Usage: tools/test [<package>...]     (default: every package)
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+failures=0
+fail() {
+  echo "FAIL: $*" >&2
+  failures=$((failures + 1))
+}
+
+# render <package> <case> <installer setup args...>
+render() {
+  local name=$1 case=$2
+  shift 2
+  local out="${work}/${name}/${case}"
+  if "$INSTALLER" setup --pull "$(package_dir "$name")" --work-dir "$out" --non-interactive "$@" \
+    > "${out}.log" 2>&1; then
+    echo "ok: ${name} ${case} ($(find "${out}/out/manifests" -type f | wc -l | tr -d ' ') resources)"
+  else
+    fail "${name} ${case}: render failed"
+    sed 's/^/  /' "${out}.log" >&2
+  fi
+}
+
+test_package() {
+  local name=$1 dir
+  dir="$(package_dir "$name")"
+  mkdir -p "${work}/${name}"
+
+  local upstream version
+  upstream="$(upstream_field "$name" version)"
+  version="$(package_version "$name")"
+  [ "$(version_of "$upstream")" = "$version" ] \
+    || fail "${name}: installer.yaml is version ${version}, but upstream.yaml vendors ${upstream}"
+  [ "$(yq -r .metadata.name "${dir}/installer.yaml")" = "$name" ] \
+    || fail "${name}: installer.yaml names the package something else than its directory"
+
+  local namespace
+  namespace="$(upstream_field "$name" namespace)"
+  local ns_args=()
+  [ -z "$namespace" ] || ns_args=(--namespace "$namespace")
+
+  local base components
+  components="$(yq -r '.spec.components // [] | length' "${dir}/installer.yaml")"
+  while IFS= read -r base; do
+    render "$name" "${base}-default" --base "$base" "${ns_args[@]}"
+    if [ "$components" -gt 0 ]; then
+      render "$name" "${base}-all" --base "$base" --components all "${ns_args[@]}"
+    fi
+  done < <(yq -r '.spec.bases[].name' "${dir}/installer.yaml")
+
+  "$INSTALLER" build "$dir" -o "${work}/${name}.tgz" > "${work}/${name}.package.log" 2>&1 \
+    || { fail "${name}: installer build failed"; sed 's/^/  /' "${work}/${name}.package.log" >&2; }
+
+  if [ -x "${dir}/test.sh" ]; then
+    INSTALLER="$INSTALLER" RENDERS="${work}/${name}" "${dir}/test.sh" \
+      || fail "${name}: test.sh failed"
+  fi
+}
+
+if [ $# -eq 0 ]; then
+  set -- $(all_packages)
+fi
+for name in "$@"; do
+  test_package "$name"
+done
+
+if [ "$failures" -gt 0 ]; then
+  echo "${failures} failure(s)" >&2
+  exit 1
+fi

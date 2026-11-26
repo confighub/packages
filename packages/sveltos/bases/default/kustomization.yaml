@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Upstream's manifest.yaml as it is: the Sveltos controllers, their CRDs and
+# RBAC, and the projectsveltos Namespace.
+resources:
+  - upstream/manifest.yaml

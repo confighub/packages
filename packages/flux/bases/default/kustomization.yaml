@@ -1,0 +1,7 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# The flux2 release's install.yaml as it is: every Flux controller, their
+# CRDs and RBAC, and the flux-system Namespace.
+resources:
+  - upstream/install.yaml

@@ -1,0 +1,66 @@
+# Copyright (C) ConfigHub, Inc.
+# SPDX-License-Identifier: MIT
+
+name: nightly
+
+# Moves every package to the newest version of its upstream (tools/nightly):
+# each package that has one is updated, tested and committed to main, and then
+# published. A package whose update or test fails stays as it was and gets an
+# issue; the others are still updated and published, and the run ends red.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch: {}
+
+# One publish at a time, shared with the publish workflow.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Commits the updates to main.
+      contents: write
+      issues: write
+      packages: write
+      # Keyless signing.
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install the installer
+        run: tools/install-installer
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@v3
+
+      - name: Update the packages
+        id: update
+        env:
+          OPEN_ISSUES: "true"
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tools/nightly
+
+      # The steps below run after a failed update too: the packages that did
+      # update are committed, and the failed ones are back as they were.
+      - name: Push the updates
+        if: ${{ !cancelled() }}
+        run: git push origin HEAD:main
+
+      - name: Log in to GHCR
+        if: ${{ !cancelled() }}
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | installer login ghcr.io --username "${{ github.actor }}" --password-stdin
+
+      - name: Publish
+        if: ${{ !cancelled() }}
+        run: tools/publish

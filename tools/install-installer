@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Copyright (C) ConfigHub, Inc.
+# SPDX-License-Identifier: MIT
+#
+# Installs the installer release named in tools/versions.env, checked against
+# its published sha256.
+#
+# Usage: tools/install-installer [<dir>]     (default: /usr/local/bin)
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+source "${REPO_ROOT}/tools/versions.env"
+
+dest="${1:-/usr/local/bin}"
+os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+arch="$(uname -m)"
+case "$arch" in
+  x86_64) arch=amd64 ;;
+  aarch64) arch=arm64 ;;
+esac
+asset="installer-${os}-${arch}"
+base="https://github.com/confighub/installer/releases/download/${INSTALLER_VERSION}"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+fetch "${base}/${asset}" "${tmp}/${asset}"
+fetch "${base}/${asset}.sha256" "${tmp}/${asset}.sha256"
+(cd "$tmp" && shasum -a 256 -c "${asset}.sha256" >/dev/null) || die "${asset} does not match its sha256"
+mkdir -p "$dest"
+install -m 0755 "${tmp}/${asset}" "${dest}/installer"
+echo "installed installer ${INSTALLER_VERSION} in ${dest}"

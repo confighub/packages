@@ -1,0 +1,8 @@
+# Where this package comes from. tools/latest reads type and repo to find the
+# newest upstream version; tools/update moves the package to it.
+type: github-release
+repo: projectsveltos/sveltos
+# The upstream version this package vendors. Set by tools/update.
+version: v1.18.0
+# The namespace upstream installs into, which tools/test renders with.
+namespace: projectsveltos

@@ -1,0 +1,4 @@
+# Installer work-dirs and bundles from trying a package by hand.
+/work/
+*.tgz
+.DS_Store

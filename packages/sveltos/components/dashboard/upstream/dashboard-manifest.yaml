@@ -1,0 +1,388 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: ui-backend
+    app.kubernetes.io/instance: ui-backend-sa
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: serviceaccount
+    app.kubernetes.io/part-of: ui-backend
+  name: ui-backend-manager
+  namespace: projectsveltos
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: ui-backend-controller-role
+rules:
+  - apiGroups:
+      - apiextensions.k8s.io
+    resources:
+      - customresourcedefinitions
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - authentication.k8s.io
+    resources:
+      - tokenreviews
+    verbs:
+      - create
+  - apiGroups:
+      - authorization.k8s.io
+    resources:
+      - subjectaccessreviews
+    verbs:
+      - create
+  - apiGroups:
+      - cluster.x-k8s.io
+    resources:
+      - clusters
+      - clusters/status
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - config.projectsveltos.io
+    resources:
+      - clusterconfigurations
+      - clusterprofiles
+      - clusterprofiles/status
+      - clusterreports
+      - clustersummaries
+      - clustersummaries/status
+      - profiles
+      - profiles/status
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - lib.projectsveltos.io
+    resources:
+      - classifierreports
+      - classifiers
+      - classifiers/status
+      - debuggingconfigurations
+      - eventreports
+      - eventreports/status
+      - eventsources
+      - eventsources/status
+      - eventtriggers
+      - eventtriggers/status
+      - healthcheckreports
+      - healthcheckreports/status
+      - healthchecks
+      - managementclusterclassifierreports
+      - managementclusterclassifiers
+      - managementclusterclassifiers/status
+      - sveltosclusters
+      - sveltosclusters/status
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  labels:
+    app.kubernetes.io/component: rbac
+    app.kubernetes.io/created-by: ui-backend
+    app.kubernetes.io/instance: manager-rolebinding
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: clusterrolebinding
+    app.kubernetes.io/part-of: ui-backend
+  name: ui-backend-manager-rolebinding
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: ui-backend-controller-role
+subjects:
+  - kind: ServiceAccount
+    name: ui-backend-manager
+    namespace: projectsveltos
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ui-backend-manager
+  namespace: projectsveltos
+spec:
+  ports:
+    - port: 80
+      protocol: TCP
+      targetPort: 8080
+  selector:
+    control-plane: ui-backend
+  type: ClusterIP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app.kubernetes.io/component: manager
+    app.kubernetes.io/created-by: ui-backend
+    app.kubernetes.io/instance: ui-backend
+    app.kubernetes.io/managed-by: kustomize
+    app.kubernetes.io/name: deployment
+    app.kubernetes.io/part-of: ui-backend
+    control-plane: ui-backend
+  name: ui-backend-manager
+  namespace: projectsveltos
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      control-plane: ui-backend
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/default-container: manager
+      labels:
+        control-plane: ui-backend
+    spec:
+      containers:
+        - args:
+            - --diagnostics-address=:8443
+            - --v=5
+          command:
+            - /manager
+          env:
+            - name: NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: TOTAL_MEMORY_LIMIT
+              valueFrom:
+                resourceFieldRef:
+                  resource: limits.memory
+          image: projectsveltos/ui-backend:v1.18.0
+          livenessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /healthz
+              port: healthz
+              scheme: HTTP
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          name: manager
+          ports:
+            - containerPort: 8443
+              name: metrics
+              protocol: TCP
+            - containerPort: 9440
+              name: healthz
+              protocol: TCP
+            - containerPort: 8080
+              name: gin
+              protocol: TCP
+          readinessProbe:
+            failureThreshold: 3
+            httpGet:
+              path: /readyz
+              port: healthz
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      serviceAccountName: ui-backend-manager
+      terminationGracePeriodSeconds: 10
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: sveltos-dashboard-editor
+rules:
+  - apiGroups:
+      - cluster.x-k8s.io
+    resources:
+      - clusters
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - config.projectsveltos.io
+    resources:
+      - clustersummaries
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - config.projectsveltos.io
+    resources:
+      - clusterprofiles
+      - profiles
+    verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+    verbs:
+      - create
+      - delete
+      - get
+      - update
+  - apiGroups:
+      - lib.projectsveltos.io
+    resources:
+      - classifiers
+      - eventtriggers
+      - managementclusterclassifiers
+      - sveltosclusters
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: sveltos-dashboard-viewer
+rules:
+  - apiGroups:
+      - cluster.x-k8s.io
+    resources:
+      - clusters
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - config.projectsveltos.io
+    resources:
+      - clusterprofiles
+      - clustersummaries
+      - profiles
+    verbs:
+      - get
+      - list
+      - watch
+  - apiGroups:
+      - lib.projectsveltos.io
+    resources:
+      - classifiers
+      - eventtriggers
+      - managementclusterclassifiers
+      - sveltosclusters
+    verbs:
+      - get
+      - list
+      - watch
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+  namespace: projectsveltos
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: dashboard
+  template:
+    metadata:
+      labels:
+        app: dashboard
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - env:
+            - name: VITE_APP_VERSION
+              value: v1.18.0
+          image: docker.io/projectsveltos/dashboard:v1.18.0
+          name: dashboard
+          ports:
+            - containerPort: 5173
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /app/dist
+              name: dist
+            - mountPath: /etc/nginx/conf.d
+              name: nginx-conf
+            - mountPath: /run/nginx
+              name: nginx-run
+            - mountPath: /var/lib/nginx/tmp
+              name: nginx-tmp
+            - mountPath: /var/log/nginx
+              name: nginx-log
+      initContainers:
+        - command:
+            - sh
+            - -c
+            - cp -R /app/dist/. /work/
+          image: docker.io/projectsveltos/dashboard:v1.18.0
+          name: copy-dist
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - mountPath: /work
+              name: dist
+      securityContext:
+        fsGroup: 101
+        runAsGroup: 101
+        runAsNonRoot: true
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - emptyDir: {}
+          name: dist
+        - emptyDir: {}
+          name: nginx-conf
+        - emptyDir: {}
+          name: nginx-run
+        - emptyDir: {}
+          name: nginx-tmp
+        - emptyDir: {}
+          name: nginx-log
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard
+  namespace: projectsveltos
+spec:
+  ports:
+    - port: 80
+      protocol: TCP
+      targetPort: 5173
+  selector:
+    app: dashboard
+  type: ClusterIP

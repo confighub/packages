@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Copyright (C) ConfigHub, Inc.
+# SPDX-License-Identifier: MIT
+#
+# Prints the newest upstream version of a package's source, as upstream writes
+# it (v2.10.1). How it is found depends on the type in the package's
+# upstream.yaml:
+#
+#   github-release   the release GitHub marks as latest in <repo>, which is
+#                    never a draft or a prerelease. Needs gh, and GH_TOKEN in
+#                    CI.
+#
+# Usage: tools/latest <package>
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+[ $# -eq 1 ] || die "usage: tools/latest <package>"
+name=$1
+type="$(upstream_field "$name" type)"
+
+case "$type" in
+  github-release)
+    repo="$(upstream_field "$name" repo)"
+    [ -n "$repo" ] || die "${name}: upstream.yaml has no repo"
+    gh api "repos/${repo}/releases/latest" --jq .tag_name
+    ;;
+  *)
+    die "${name}: upstream type \"${type}\" is not one tools/latest knows"
+    ;;
+esac

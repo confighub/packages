@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Copyright (C) ConfigHub, Inc.
+# SPDX-License-Identifier: MIT
+#
+# Publishes packages as oci://<REGISTRY>/<package>:<version>, signed keylessly
+# with cosign. A version is published once: a package whose version the
+# registry already has is skipped, so running this again changes nothing.
+#
+# The registry login is the caller's (installer login, or docker login).
+# Signing needs cosign on PATH and, in CI, id-token: write.
+#
+# Environment:
+#   REGISTRY   where to publish (default ghcr.io/confighub/packages)
+#   SIGN       "false" publishes unsigned, for a trial run against a registry
+#              of your own
+#
+# Usage: tools/publish [<package>...]     (default: every package)
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+# anonymous_tags <ghcr.io/owner/path>: the repository's tags, read with no
+# credentials, the way cub reads ConfigHub's packages.
+anonymous_tags() {
+  local path="${1#ghcr.io/}" token
+  token="$(curl -fsSL "https://ghcr.io/token?scope=repository:${path}:pull" | yq -p json -r .token)"
+  curl -fsSL -H "Authorization: Bearer ${token}" "https://ghcr.io/v2/${path}/tags/list" | yq -p json -r '.tags[]'
+}
+
+publish_package() {
+  local name=$1 dir version repo
+  dir="$(package_dir "$name")"
+  version="$(package_version "$name")"
+  repo="${REGISTRY}/${name}"
+
+  if "$INSTALLER" list "oci://${repo}" 2>/dev/null | grep -qx "$version"; then
+    echo "${name}: ${version} is already published"
+    return
+  fi
+
+  "$INSTALLER" build "$dir" -o "${work}/${name}.tgz" >/dev/null
+  "$INSTALLER" push "${work}/${name}.tgz" "oci://${repo}:${version}"
+  if [ "${SIGN:-true}" != "false" ]; then
+    "$INSTALLER" sign "oci://${repo}:${version}" --yes
+  fi
+  echo "${name}: published ${repo}:${version}"
+
+  # A package GHCR has not seen before starts out private, and cub reads
+  # ConfigHub's packages without credentials.
+  if [[ "$repo" == ghcr.io/* ]] && ! anonymous_tags "$repo" 2>/dev/null | grep -qx "$version"; then
+    die "${name}: ${repo}:${version} is published but cannot be read anonymously; make the package public in its GitHub package settings"
+  fi
+}
+
+if [ $# -eq 0 ]; then
+  set -- $(all_packages)
+fi
+for name in "$@"; do
+  publish_package "$name"
+done

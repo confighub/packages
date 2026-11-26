@@ -1,0 +1,31 @@
+apiVersion: installer.confighub.com/v1alpha1
+kind: Package
+metadata:
+  name: flux
+installerMetadata:
+  version: 2.10.1
+spec:
+  bases:
+    - name: default
+      path: bases/default
+      default: true
+      description: |
+        Flux as the flux2 release's install.yaml installs it: every
+        controller, their CRDs and RBAC. Upstream installs into the
+        flux-system namespace.
+  transformers:
+    # install.yaml names flux-system in the Namespace, in every namespaced
+    # resource and in the subjects of its ClusterRoleBindings.
+    - toolchain: Kubernetes/YAML
+      whereResource: ""
+      description: Set the namespace on every namespaced resource and on RBAC subjects.
+      invocations:
+        - name: set-namespace
+          args: ["{{ .Namespace }}"]
+  validators:
+    - toolchain: Kubernetes/YAML
+      description: Default validators applied at the end of every render.
+      invocations:
+        - name: vet-schemas
+        - name: vet-merge-keys
+        - name: vet-format
