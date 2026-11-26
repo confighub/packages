@@ -126,10 +126,11 @@ repository owns therefore fails to publish, and changes nothing. The rule for
 people: a package is published from its software's own repository when we
 have one, and from here otherwise.
 
-A package GHCR has not seen before starts out private. `cub` reads
-ConfigHub's packages without credentials, so `tools/publish` fails after the
-first push of a new package until the package is made public in its GitHub
-package settings. This is a one-time step per package.
+`cub` reads ConfigHub's packages without credentials, so `tools/publish`
+checks after each push that the package can be read anonymously. The first
+three packages were public from their first push. Should a new one come out
+private, the check fails until it is made public in its GitHub package
+settings.
 
 ## Adding a package
 
@@ -138,7 +139,7 @@ package settings. This is a one-time step per package.
 3. `tools/update <name>` vendors the newest upstream version.
 4. Write the bases and components over the vendored files, and the README.
 5. `tools/test <name>` until it renders.
-6. Merge. The publish workflow publishes it; make the package public.
+6. Merge. The publish workflow publishes it.
 
 ## Helm charts
 
