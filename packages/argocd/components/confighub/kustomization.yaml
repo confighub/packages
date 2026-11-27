@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# For an Argo CD that ConfigHub releases to. ConfigHub and Argo CD both
+# annotate the Applications they manage, and an Application that syncs
+# Applications, its own among them, would otherwise never be in sync.
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cm
+      data:
+        resource.customizations.ignoreDifferences.argoproj.io_Application: |
+          jqPathExpressions:
+          - '.metadata.annotations."kubectl.kubernetes.io/last-applied-configuration"'
+          - '.metadata.annotations."confighub.com/origin"'
+          - '.metadata.annotations."confighub.com/RevisionNum"'
+          - '.metadata.annotations."confighub.com/SpaceID"'
+          - '.metadata.annotations."confighub.com/UnitSlug"'
+          - '.metadata.annotations."confighub.com/ResourceMergeID"'
+          - '.metadata.annotations."argocd.argoproj.io/tracking-id"'
+          - '.metadata.finalizers'

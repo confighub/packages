@@ -43,12 +43,14 @@ controller manages its own install.
 - **Argo CD** needed three fixes:
   - `argocd-secret` and `argocd-notifications-secret` are Secrets with no
     data, which the installer leaves out of the Space like any Secret.
-    `argocd-server` and dex do not start without them.
-    [installer#114](https://github.com/confighub/installer/issues/114).
+    `argocd-server` and dex do not start without them. No Secret goes into
+    ConfigHub, so `cub` will apply the Secrets the package renders to the
+    cluster when it installs the controller, creating those that are absent.
   - Six workloads get a ConfigMap hash annotation that is never filled in,
     because two of Argo CD's ConfigMaps have no data. The placeholder gate of
-    an attached cluster then refuses the Release.
-    [installer#115](https://github.com/confighub/installer/issues/115).
+    an attached cluster then refuses the Release. Fixed in ConfigHub on
+    2026-11-27: a ConfigMap with no data has a hash. It needs a server
+    release with that fix.
   - Argo CD cannot apply its own `applicationsets` CRD client-side. Fixed in
     `argocd:v0.1.0`, which annotates the CRD for server-side apply.
 
@@ -77,7 +79,9 @@ The components to add:
   package declares as an external requirement.
 - **Flux**: none.
 
-Argo CD waits for the two installer issues above. Flux and Sveltos do not.
+The Argo CD components are in `argocd:v0.2.0`: `confighub` and `nodeport`,
+with the node port as the `server_node_port` input. Argo CD is done first,
+then Flux and Sveltos on the same code.
 
 ## 4. Helm charts
 

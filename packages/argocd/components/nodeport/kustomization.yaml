@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# For a local cluster such as kind, whose node ports are mapped to the host:
+# argocd-server serves plain HTTP and its Service is a NodePort, so the UI and
+# API are at http://localhost:<node port> with no port-forward. The node port
+# is the server_node_port input, set by a transformer in installer.yaml.
+patches:
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: argocd-cmd-params-cm
+      data:
+        server.insecure: "true"
+  - patch: |-
+      apiVersion: v1
+      kind: Service
+      metadata:
+        name: argocd-server
+      spec:
+        type: NodePort

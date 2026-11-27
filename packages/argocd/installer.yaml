@@ -5,7 +5,7 @@ metadata:
   annotations:
     packages.confighub.com/upstream-version: v3.6.3
 installerMetadata:
-  version: v0.1.0
+  version: v0.2.0
   kubeVersion: ">= 1.28"
 spec:
   bases:
@@ -42,6 +42,34 @@ spec:
         but only namespace-level privileges. Mirrors upstream
         manifests/ha/namespace-install.yaml. Requires ≥3 nodes and
         separately-installed CRDs (see namespace-install above).
+  components:
+    - name: confighub
+      path: components/confighub
+      description: |
+        For an Argo CD that ConfigHub releases to: Argo CD ignores the
+        annotations that ConfigHub and Argo CD itself put on Applications,
+        so an Application that syncs Applications can be in sync.
+    - name: nodeport
+      path: components/nodeport
+      description: |
+        For a local cluster such as kind: argocd-server serves plain HTTP
+        (server.insecure) and its Service is a NodePort, on the node port
+        given as the server_node_port input.
+      transformers:
+        - toolchain: Kubernetes/YAML
+          whereResource: "ConfigHub.ResourceType = 'v1/Service'"
+          description: Set the node port of argocd-server's http port.
+          invocations:
+            - name: yq-i
+              args: ['(select(.metadata.name == "argocd-server") | .spec.ports[] | select(.name == "http" and {{ .Inputs.server_node_port }} > 0) | .nodePort) = {{ .Inputs.server_node_port }}']
+  inputs:
+    - name: server_node_port
+      type: int
+      default: 0
+      prompt: "Node port for argocd-server (nodeport component; 0 lets the cluster choose)"
+      description: |
+        The node port argocd-server's http port is served on when the
+        nodeport component is selected. 0 leaves the choice to the cluster.
   # Cluster-scoped resources the cluster-install / ha-cluster-install
   # bases provide. Downstream packages (App-of-Apps stacks, etc.) can
   # declare these as externalRequires.

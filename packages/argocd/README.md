@@ -46,7 +46,8 @@ everything else is post-install ConfigHub mutation (`set-replicas`,
 Decisions explicitly deferred to post-install:
 
 - `argocd-cm` contents (RBAC, repos, clusters, SSO, ignoreResourceUpdates)
-- `argocd-cmd-params-cm` runtime flags (server insecure, log format, …)
+- `argocd-cmd-params-cm` runtime flags (log format, …), other than
+  `server.insecure`, which the `nodeport` component sets
 - Per-component resource requests / limits, replica counts
 - Dex, ApplicationSet, Notifications, Commit-server enable/disable
   (all are part of the upstream `base/` and ship enabled — disable by
@@ -65,16 +66,29 @@ The HA bases bundle [DandyDeveloper/charts redis-ha](https://github.com/DandyDev
 rendered as plain YAML (vendored as
 `upstream/ha/redis-ha/chart/upstream.yaml`).
 
+## Components
+
+| name | adds |
+| --- | --- |
+| `confighub` | For an Argo CD that ConfigHub releases to. An `ignoreDifferences` entry in `argocd-cm` for the annotations that ConfigHub and Argo CD put on Applications, so that an Application that syncs Applications can be in sync. |
+| `nodeport` | For a local cluster such as kind. `server.insecure` in `argocd-cmd-params-cm`, and the `argocd-server` Service as a NodePort, so Argo CD is at `http://localhost:<node port>` when the node's ports are mapped to the host. |
+
+Neither is selected by default.
+
 ## Inputs
 
 | name | default | notes |
 | --- | --- | --- |
 | (namespace) | `argocd` | passed via `installer setup --namespace argocd` |
+| `server_node_port` | `0` | with the `nodeport` component, the node port of `argocd-server`'s http port; `0` lets the cluster choose |
 
-No declared inputs — namespace + the four-base choice + the optional
-`--set-image` flag cover the install-time decisions. Operators who
-want to tune anything else should `installer upload` first and then
-edit the resulting ConfigHub Units.
+Operators who want to tune anything else should `installer upload` first
+and then edit the resulting ConfigHub Units.
+
+```bash
+cub package install argocd --space argocd-base --namespace argocd \
+  --select confighub --select nodeport --input server_node_port=30080
+```
 
 ## Quick start
 
