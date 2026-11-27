@@ -51,19 +51,53 @@ package_version() {
   yq -r .installerMetadata.version "$(package_dir "$1")/installer.yaml"
 }
 
-# version_of <upstream version>: the package version for an upstream version,
-# which is the same, with a leading "v" added when upstream writes none.
-version_of() {
-  echo "v${1#v}"
-}
+# The annotation in installer.yaml that names the upstream version a package
+# installs.
+UPSTREAM_ANNOTATION="packages.confighub.com/upstream-version"
 
-# set_versions <name> <upstream version>: records the upstream version in
-# upstream.yaml and the package version in installer.yaml.
-set_versions() {
+# set_upstream_version <name> <upstream version>: records the upstream version
+# in upstream.yaml and in installer.yaml's annotation.
+set_upstream_version() {
   local dir
   dir="$(package_dir "$1")"
   V="$2" yq -i '.version = strenv(V)' "${dir}/upstream.yaml"
-  V="$(version_of "$2")" yq -i '.installerMetadata.version = strenv(V)' "${dir}/installer.yaml"
+  K="$UPSTREAM_ANNOTATION" V="$2" yq -i '.metadata.annotations[strenv(K)] = strenv(V)' "${dir}/installer.yaml"
+}
+
+# bump_level <old upstream version> <new upstream version>: major, minor or
+# patch, the part of the upstream version that changed. minor when either
+# version is not three numbers.
+bump_level() {
+  local re='^v?([0-9]+)\.([0-9]+)\.([0-9]+)$' o1 o2
+  [[ $1 =~ $re ]] || { echo minor; return; }
+  o1=${BASH_REMATCH[1]} o2=${BASH_REMATCH[2]}
+  [[ $2 =~ $re ]] || { echo minor; return; }
+  if [ "${BASH_REMATCH[1]}" != "$o1" ]; then
+    echo major
+  elif [ "${BASH_REMATCH[2]}" != "$o2" ]; then
+    echo minor
+  else
+    echo patch
+  fi
+}
+
+# bump_version <name> <major|minor|patch>: raises the package's own version in
+# installer.yaml, and prints the new one.
+bump_version() {
+  local dir version re='^v([0-9]+)\.([0-9]+)\.([0-9]+)$'
+  dir="$(package_dir "$1")"
+  version="$(package_version "$1")"
+  [[ $version =~ $re ]] || die "$1: version \"${version}\" is not vX.Y.Z"
+  local major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
+  case "$2" in
+    major) major=$((major + 1)) minor=0 patch=0 ;;
+    minor) minor=$((minor + 1)) patch=0 ;;
+    patch) patch=$((patch + 1)) ;;
+    *) die "bump is major, minor or patch, not \"$2\"" ;;
+  esac
+  version="v${major}.${minor}.${patch}"
+  V="$version" yq -i '.installerMetadata.version = strenv(V)' "${dir}/installer.yaml"
+  echo "$version"
 }
 
 # fetch <url> <file>: downloads url to file.

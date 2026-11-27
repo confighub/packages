@@ -14,37 +14,70 @@ The `argocd` package was imported from `packages/argocd` in
 
 ## 2. First publish
 
-Done 2026-11-26. `argocd:v3.6.3`, `flux:v2.10.1` and `sveltos:v1.18.0` are
-on GHCR, public and signed by the publish workflow, beside the tags without
-the `v` that the first publish made. A dispatched nightly run with
-nothing to update passed.
+Done 2026-11-26. The three packages were published to GHCR, public and
+signed by the publish workflow, at their upstream versions. A dispatched
+nightly run with nothing to update passed.
+
+On 2026-11-27 the packages moved to versions of their own
+([design.md](design.md#versions)) and were published again as `argocd:v0.1.0`,
+`flux:v0.1.0` and `sveltos:v0.1.0`.
 
 Left:
 
 - A nightly run that finds an update. The next upstream release of any of the
   three is the test.
-- `cub package install` of each into a Space, and applying each to a cluster.
-  So far they are only rendered.
 - Whether main gets a ruleset; the nightly workflow would need an exemption.
+
+### On a cluster
+
+Run 2026-11-27 with the packages at their upstream versions, ConfigHub
+v0.11.23 and one kind cluster per controller. Each package was installed into
+a Space with `cub package install`, the Space's Units were applied with
+`kubectl`, the cluster was attached with `cub cluster attach --no-install`,
+and a variant of the Space was then released to the same cluster, so that the
+controller manages its own install.
+
+- **Flux** came up, synced Releases, and manages its own install.
+- **Sveltos** did the same, once the ServiceMonitor CRD it requires was
+  applied first.
+- **Argo CD** needed three fixes:
+  - `argocd-secret` and `argocd-notifications-secret` are Secrets with no
+    data, which the installer leaves out of the Space like any Secret.
+    `argocd-server` and dex do not start without them.
+    [installer#114](https://github.com/confighub/installer/issues/114).
+  - Six workloads get a ConfigMap hash annotation that is never filled in,
+    because two of Argo CD's ConfigMaps have no data. The placeholder gate of
+    an attached cluster then refuses the Release.
+    [installer#115](https://github.com/confighub/installer/issues/115).
+  - Argo CD cannot apply its own `applicationsets` CRD client-side. Fixed in
+    `argocd:v0.1.0`, which annotates the CRD for server-side apply.
 
 ## 3. `cub cluster up` installs the controllers from these packages
 
-Work in the `confighub` repository. `cub cluster up`, `attach` and
-`controller-install` apply upstream's manifests by URL today. What they do
-beyond that, and what each needs from a package:
+Work in `cub`. `cub cluster up`, `attach` and `controller-install` apply
+upstream's manifests by URL today. Decided 2026-11-27:
 
-- **Argo CD**: sets an `ignoreDifferences` entry in `argocd-cm`, and for a kind
-  cluster sets `server.insecure` and a NodePort on `argocd-server`. `cub`
-  installs upstream's `stable` tag, which the package version replaces.
-- **Sveltos**: applies the Prometheus Operator's ServiceMonitor CRD first
-  (the package declares it as an external requirement), applies the dashboard
-  manifest (the `dashboard` component), creates a `platform-admin`
-  ServiceAccount for the dashboard login, and sets a NodePort on `dashboard`.
-- **Flux**: nothing beyond the manifest.
+- `cub` installs the controller's package into a base Space, renders it from
+  there and applies it with `kubectl`, then attaches the cluster as today.
+- After attaching, `cub` creates a variant of the base Space on the cluster,
+  so the controller manages its own install and an upgrade is a
+  `cub package install` and a Release.
+- What `cub` changes in the cluster after installing today becomes components
+  of the packages, which `cub` selects. A change made in the cluster would be
+  undone by the controller's next sync.
+- `cub` installs the newest package, or the package version it is given.
 
-To decide there: whether these become components of the packages or stay
-changes `cub` makes after install, and how a controller that is installed
-from a Space gets into the cluster before any controller is there to sync it.
+The components to add:
+
+- **Argo CD**: the `ignoreDifferences` entry in `argocd-cm`; for a kind
+  cluster, `server.insecure` and a NodePort on `argocd-server`.
+- **Sveltos**: the `platform-admin` ServiceAccount for the dashboard login,
+  and a NodePort on `dashboard`. The dashboard itself is the `dashboard`
+  component already. `cub` applies the ServiceMonitor CRD first, which the
+  package declares as an external requirement.
+- **Flux**: none.
+
+Argo CD waits for the two installer issues above. Flux and Sveltos do not.
 
 ## 4. Helm charts
 
@@ -58,7 +91,6 @@ it move to the published package or to an example.
 
 ## Later
 
-- A version scheme for repackaging between upstream releases.
 - Older upstream release lines.
 - A `test.sh` per package that compares the render with upstream's own
   install manifest, resource for resource.

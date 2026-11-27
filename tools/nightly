@@ -66,8 +66,8 @@ for name in $(all_packages); do
   fi
   if tools/update "$name" "$latest" > "$log" 2>&1 && tools/test "$name" >> "$log" 2>&1; then
     git add -- "packages/${name}"
-    git commit --quiet -m "${name}: update to ${latest}"
-    echo "${name}: updated to ${latest}"
+    git commit --quiet -m "${name} $(package_version "$name"): update to upstream ${latest}"
+    echo "${name}: updated to ${latest}, package $(package_version "$name")"
   else
     restore "$name"
     report "$name" "$latest" "$log"

@@ -19,9 +19,22 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Install the installer
         run: tools/install-installer
 
       - name: Test the packages
         run: tools/test
+
+      # A changed package needs a new version, or it is never published.
+      - name: Check changed packages have a new version
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "${BASE}^{commit}" 2>/dev/null; then
+            echo "no base commit to compare with"
+            exit 0
+          fi
+          tools/check-bump "$BASE"

@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Copyright (C) ConfigHub, Inc.
+# SPDX-License-Identifier: MIT
+#
+# Raises a package's own version, for a change to the package that is not an
+# upstream update: a new component, a fixed transformer. tools/update raises
+# the version itself when it moves the package to a new upstream version.
+#
+# Usage: tools/bump <package> [major|minor|patch]     (default: patch)
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+[ $# -ge 1 ] && [ $# -le 2 ] || die "usage: tools/bump <package> [major|minor|patch]"
+echo "$1: package version $(bump_version "$1" "${2:-patch}")"

@@ -7,17 +7,19 @@ from: Argo CD, Flux, Sveltos, and more to come. Each directory under
 
 ```bash
 cub package install argocd --space argocd-base --namespace argocd
-cub package install flux:v2.10.1 --space flux-base --namespace flux-system
+cub package install flux:v0.1.0 --space flux-base --namespace flux-system
 ```
 
-A package's version is the version of the software it installs. A nightly
-workflow looks for new upstream releases and publishes a package for each.
+Each package has a version of its own, and names the version of the software
+it installs in its `installer.yaml`; the table below lists both. A nightly
+workflow looks for new upstream releases and publishes a new package version
+for each.
 
 | Package | Installs | Upstream |
 | --- | --- | --- |
-| [`argocd`](packages/argocd) | Argo CD | [argoproj/argo-cd](https://github.com/argoproj/argo-cd) |
-| [`flux`](packages/flux) | Flux | [fluxcd/flux2](https://github.com/fluxcd/flux2) |
-| [`sveltos`](packages/sveltos) | Sveltos | [projectsveltos/sveltos](https://github.com/projectsveltos/sveltos) |
+| [`argocd`](packages/argocd) | Argo CD, at the version in its [`upstream.yaml`](packages/argocd/upstream.yaml) | [argoproj/argo-cd](https://github.com/argoproj/argo-cd) |
+| [`flux`](packages/flux) | Flux, at the version in its [`upstream.yaml`](packages/flux/upstream.yaml) | [fluxcd/flux2](https://github.com/fluxcd/flux2) |
+| [`sveltos`](packages/sveltos) | Sveltos, at the version in its [`upstream.yaml`](packages/sveltos/upstream.yaml) | [projectsveltos/sveltos](https://github.com/projectsveltos/sveltos) |
 
 Packages are built with the [ConfigHub installer](https://github.com/confighub/installer);
 its [author guide](https://github.com/confighub/installer/blob/main/docs/author-guide.md)
@@ -35,6 +37,7 @@ tools/test flux               # one package
 tools/latest flux             # the newest upstream version
 tools/update flux             # move the package to it (working tree only)
 tools/update flux v2.10.0     # or to a given version
+tools/bump flux               # a new package version, for a change of our own
 ```
 
 To try a package the way an operator gets it, without ConfigHub:

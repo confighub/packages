@@ -1,7 +1,7 @@
 # argocd
 
-[Argo CD](https://argo-cd.readthedocs.io/) as an installer package. The
-package version is the Argo CD release it installs.
+[Argo CD](https://argo-cd.readthedocs.io/) as an installer package. The Argo CD release it installs is the
+`version` in [`upstream.yaml`](upstream.yaml).
 
 ```bash
 cub package install argocd --space argocd-base --namespace argocd

@@ -1,7 +1,8 @@
 # sveltos
 
 [Sveltos](https://projectsveltos.github.io/sveltos/) as an installer package.
-The package version is the Sveltos release it installs.
+The Sveltos release it installs is the
+`version` in [`upstream.yaml`](upstream.yaml).
 
 ```bash
 cub package install sveltos --space sveltos-base --namespace projectsveltos

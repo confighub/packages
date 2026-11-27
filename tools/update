@@ -3,10 +3,12 @@
 # SPDX-License-Identifier: MIT
 #
 # Moves a package to an upstream version: runs the package's update.sh, which
-# replaces what the package vendors from upstream, then records the version in
-# upstream.yaml and installer.yaml. Without a version, the newest one
-# (tools/latest). Does nothing when the package is at that version already,
-# unless --force is given, which vendors it again.
+# replaces what the package vendors from upstream, records the upstream version
+# in upstream.yaml and installer.yaml, and raises the package's own version by
+# the part of the upstream version that changed. Without a version, the newest
+# one (tools/latest). Does nothing when the package is at that version
+# already, unless --force is given, which vendors it again and leaves the
+# package's version alone.
 #
 # It changes the working tree only. Run tools/test afterwards, and commit.
 #
@@ -35,4 +37,7 @@ fi
 
 echo "${name}: ${current} -> ${version}"
 "${dir}/update.sh" "$version"
-set_versions "$name" "$version"
+set_upstream_version "$name" "$version"
+if [ "$version" != "$current" ]; then
+  echo "${name}: package version $(bump_version "$name" "$(bump_level "$current" "$version")")"
+fi

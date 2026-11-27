@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Copyright (C) ConfigHub, Inc.
+# SPDX-License-Identifier: MIT
+#
+# Checks that every package changed since a commit has a new version. A
+# published version is never overwritten, so a change to a package under the
+# version it already has would never be published. A change to a package's
+# README alone needs no new version.
+#
+# Usage: tools/check-bump <base commit>
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+
+[ $# -eq 1 ] || die "usage: tools/check-bump <base commit>"
+base=$1
+cd "$REPO_ROOT"
+git cat-file -e "${base}^{commit}" 2>/dev/null || die "no commit ${base}"
+
+failures=0
+for name in $(all_packages); do
+  dir="packages/${name}"
+  [ -n "$(git diff --name-only "$base" -- "$dir" ":(exclude)${dir}/README.md")" ] || continue
+  old="$(git show "${base}:${dir}/installer.yaml" 2>/dev/null | yq -r .installerMetadata.version || true)"
+  new="$(package_version "$name")"
+  if [ "$old" = "$new" ]; then
+    echo "FAIL: ${name} changed but is still version ${new}; run tools/bump ${name}" >&2
+    failures=$((failures + 1))
+  else
+    echo "ok: ${name} ${old:-new} -> ${new}"
+  fi
+done
+[ "$failures" -eq 0 ]

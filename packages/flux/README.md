@@ -1,7 +1,7 @@
 # flux
 
-[Flux](https://fluxcd.io/) as an installer package. The package version is
-the Flux release it installs.
+[Flux](https://fluxcd.io/) as an installer package. The Flux release it installs is the
+`version` in [`upstream.yaml`](upstream.yaml).
 
 ```bash
 cub package install flux --space flux-base --namespace flux-system

@@ -6,7 +6,8 @@
 # setup`, which also runs each package's validators. No ConfigHub server and no
 # cluster are needed. For each package:
 #
-#   - upstream.yaml and installer.yaml name the same version
+#   - installer.yaml has a vX.Y.Z version, and names the upstream version
+#     that upstream.yaml does
 #   - every base renders with the package's default components
 #   - every base renders with all the components that are valid for it
 #   - the package bundles into a .tgz
@@ -50,8 +51,12 @@ test_package() {
   local upstream version
   upstream="$(upstream_field "$name" version)"
   version="$(package_version "$name")"
-  [ "$(version_of "$upstream")" = "$version" ] \
-    || fail "${name}: installer.yaml is version ${version}, but upstream.yaml vendors ${upstream}"
+  [[ $version =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+    || fail "${name}: installer.yaml version \"${version}\" is not vX.Y.Z"
+  local annotated
+  annotated="$(K="$UPSTREAM_ANNOTATION" yq -r '.metadata.annotations[strenv(K)] // ""' "${dir}/installer.yaml")"
+  [ "$annotated" = "$upstream" ] \
+    || fail "${name}: installer.yaml names upstream version \"${annotated}\", but upstream.yaml vendors ${upstream}"
   [ "$(yq -r .metadata.name "${dir}/installer.yaml")" = "$name" ] \
     || fail "${name}: installer.yaml names the package something else than its directory"
 

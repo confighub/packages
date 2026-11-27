@@ -2,8 +2,10 @@ apiVersion: installer.confighub.com/v1alpha1
 kind: Package
 metadata:
   name: sveltos
+  annotations:
+    packages.confighub.com/upstream-version: v1.18.0
 installerMetadata:
-  version: v1.18.0
+  version: v0.1.0
 spec:
   bases:
     - name: default

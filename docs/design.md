@@ -72,29 +72,52 @@ traced to the commit that made it.
 
 ## Versions
 
-A package's version is its upstream's version, with a leading `v` as in
-every ConfigHub version: Flux v2.10.1 is `flux:v2.10.1`. An upstream that
-writes its versions without the `v` gets one added. `upstream.yaml` holds
-upstream's spelling and `installer.yaml` the package's; `tools/update` sets
-both and `tools/test` checks they agree.
+A package has a version of its own, `vX.Y.Z`, in `installer.yaml`. It is not
+the upstream version: a package changes for reasons upstream does not (a new
+component, a fixed transformer), and a package may come to draw on more than
+one upstream. The upstream version the package installs is in `upstream.yaml`
+and, for whoever holds the published package, in an annotation of
+`installer.yaml`:
 
-The first publish, on 2026-11-26, tagged the three packages without the `v`
-(`argocd:3.6.3`, `flux:2.10.1`, `sveltos:1.18.0`). Those tags stay, beside
-the `v` tags of the same versions.
+```yaml
+metadata:
+  name: flux
+  annotations:
+    packages.confighub.com/upstream-version: v2.10.1
+installerMetadata:
+  version: v0.1.0
+```
 
-Only the newest upstream release is tracked. A version is published once and
-never overwritten.
+The package version rises in two ways:
 
-Open: a change to the package itself between upstream releases (a new
-component, a fixed transformer) has no version to be published as. See
-[Open questions](#open-questions).
+- `tools/update` moves the package to a new upstream version and raises the
+  package version by the part of the upstream version that changed: an
+  upstream patch release is a package patch release, and likewise for minor
+  and major.
+- `tools/bump <package> [major|minor|patch]` raises it for a change of our
+  own.
+
+A version is published once and never overwritten, so a change to a package
+under the version it already has would never be published. `tools/check-bump`
+fails when a package changed and its version did not; the test workflow runs
+it. A change to a package's README alone needs no new version.
+
+Only the newest upstream release is tracked.
+
+Until 2026-11-27 a package's version was its upstream's (`argocd:v3.6.3`,
+`flux:v2.10.1`, `sveltos:v1.18.0`). Those tags were deleted when the packages
+moved to versions of their own, starting at `v0.1.0`, because the newest
+version is the one `cub` installs by default and they would have sorted above
+every new one.
 
 ## Tools
 
 | Script | Does |
 | --- | --- |
 | `tools/latest <package>` | Prints the newest upstream version, found as `upstream.yaml`'s `type` says. |
-| `tools/update <package> [<version>]` | Runs the package's `update.sh` and records the version. Working tree only. |
+| `tools/update <package> [<version>]` | Runs the package's `update.sh`, records the upstream version and raises the package version. Working tree only. |
+| `tools/bump <package> [<part>]` | Raises the package version, for a change that is not an upstream update. |
+| `tools/check-bump <base commit>` | Fails when a package changed since the commit and its version did not. |
 | `tools/test [<package>…]` | Renders every base with the default components and with all of them (`installer setup`, which runs the package's validators), bundles the package, and runs its `test.sh`. Needs no ConfigHub server and no cluster. |
 | `tools/publish [<package>…]` | Builds, pushes and signs each package whose version the registry does not have. Checks that a package on GHCR can be read anonymously. |
 | `tools/nightly` | For each package with a newer upstream: update, test, commit. A failing package is put back and reported. |
@@ -105,7 +128,8 @@ SIGN=false tools/publish` publishes to a registry of your own.
 
 ## Workflows
 
-- **test** runs `tools/test` on every pull request and push to main.
+- **test** runs `tools/test` and `tools/check-bump` on every pull request and
+  push to main.
 - **publish** runs on a push to main and runs `tools/publish`. A package
   whose version is already published is skipped, so the workflow publishes
   exactly the packages whose version a push changed. A new package, or a
@@ -158,14 +182,9 @@ name, how values map to components, and what to do with hooks and CRDs.
 
 ## Open questions
 
-1. **Repackaging between upstream releases.** The package version equals the
-   upstream version, so a fix to the package alone has no version of its own.
-   Semver build metadata (`v3.6.3+1`) is not a valid OCI tag, and a prerelease
-   (`v3.6.3-1`) sorts below `v3.6.3`. Until this is decided, a package-only
-   change ships with the next upstream release.
-2. **Older release lines.** Only the newest release is tracked. Argo CD
+1. **Older release lines.** Only the newest release is tracked. Argo CD
    maintains three minor lines at a time; patch releases of the older two are
    not packaged.
-3. **Commit to main or pull request.** The nightly workflow commits updates
+2. **Commit to main or pull request.** The nightly workflow commits updates
    that pass the tests straight to main. The alternative is a pull request per
    update, which needs an app token so that the pull request's checks run.
