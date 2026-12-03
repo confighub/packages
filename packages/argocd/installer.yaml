@@ -3,9 +3,9 @@ kind: Package
 metadata:
   name: argocd
   annotations:
-    packages.confighub.com/upstream-version: v3.6.3
+    packages.confighub.com/upstream-version: v3.6.4
 installerMetadata:
-  version: v0.2.1
+  version: v0.2.2
   kubeVersion: ">= 1.28"
 spec:
   bases:

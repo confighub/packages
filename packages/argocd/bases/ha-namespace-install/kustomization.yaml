@@ -10,4 +10,4 @@ resources:
 images:
   - name: quay.io/argoproj/argocd
     newName: quay.io/argoproj/argocd
-    newTag: v3.6.3
+    newTag: v3.6.4
