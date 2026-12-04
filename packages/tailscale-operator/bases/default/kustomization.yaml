@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# The chart as update.sh renders it: the operator Deployment, its RBAC, the
+# ServiceAccount of the proxies it creates, the tailscale IngressClass, and the
+# operator's CRDs.
+resources:
+  - upstream/tailscale-operator.yaml

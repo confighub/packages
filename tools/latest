@@ -9,6 +9,8 @@
 #   github-release   the release GitHub marks as latest in <repo>, which is
 #                    never a draft or a prerelease. Needs gh, and GH_TOKEN in
 #                    CI.
+#   helm             the highest version of <chart> in the Helm repository at
+#                    <repo>, leaving out prereleases (versions with a "-").
 #
 # Usage: tools/latest <package>
 
@@ -23,6 +25,16 @@ case "$type" in
     repo="$(upstream_field "$name" repo)"
     [ -n "$repo" ] || die "${name}: upstream.yaml has no repo"
     gh api "repos/${repo}/releases/latest" --jq .tag_name
+    ;;
+  helm)
+    repo="$(upstream_field "$name" repo)"
+    chart="$(upstream_field "$name" chart)"
+    [ -n "$repo" ] && [ -n "$chart" ] || die "${name}: upstream.yaml needs repo and chart"
+    index="$(mktemp)"
+    trap 'rm -f "$index"' EXIT
+    fetch "${repo%/}/index.yaml" "$index"
+    C="$chart" yq -r '.entries[strenv(C)][].version' "$index" \
+      | grep -v -- - | sort -V | tail -n 1
     ;;
   *)
     die "${name}: upstream type \"${type}\" is not one tools/latest knows"

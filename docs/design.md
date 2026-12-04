@@ -172,13 +172,31 @@ settings.
 
 ## Helm charts
 
-Planned, not built. A chart-sourced package is expected to look like the
-others: `type: helm` in `upstream.yaml` with the chart's repository and name,
-`tools/latest` reading the newest chart version, and an `update.sh` that runs
-`helm template` with a values file kept in the package directory and vendors
-the output. The installer does not run Helm at render time, so the chart is
-rendered when the package is updated. The first chart will settle the release
-name, how values map to components, and what to do with hooks and CRDs.
+A package can be made from a Helm chart. Its `upstream.yaml` has `type: helm`,
+the chart repository's URL as `repo` and the chart's name as `chart`, and
+`version` is a chart version. `tools/latest` reads the repository's
+`index.yaml` and takes the highest version that is not a prerelease.
+
+The installer does not run Helm at render time, so the chart is rendered when
+the package is updated: `update.sh` runs `helm template` with a `values.yaml`
+kept in the package directory and vendors the output, as other packages vendor
+upstream manifests. `values.yaml` holds only what the chart's defaults get
+wrong for a package, and is listed in `.installerignore`. Anything a value
+cannot do is a transformer in `installer.yaml`, as for any other package.
+
+`tailscale-operator` is the first, and settled these:
+
+- The release is named after the package, so names the chart derives from the
+  release are the ones its docs show. The namespace `update.sh` renders with is
+  the one upstream documents; the package's `set-namespace` transformer moves
+  it at install.
+- A chart's CRDs are part of the render. `tailscale-operator` keeps them in
+  its templates; a chart that keeps them in `crds/` needs `--include-crds`.
+- Values do not map to components or inputs. A package that needs a chart
+  setting to vary would render the chart once per value, into components.
+- Hooks are still open: `tailscale-operator` has none.
+
+`update.sh` needs `helm`, which the GitHub-hosted runners have.
 
 ## Open questions
 

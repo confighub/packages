@@ -1,0 +1,94 @@
+apiVersion: installer.confighub.com/v1alpha1
+kind: Package
+metadata:
+  name: tailscale-operator
+  annotations:
+    packages.confighub.com/upstream-version: 1.106.4
+installerMetadata:
+  version: v0.1.0
+spec:
+  bases:
+    - name: default
+      path: bases/default
+      default: true
+      description: |
+        The Tailscale Kubernetes operator as its Helm chart installs it,
+        with the values in values.yaml: the operator, its RBAC, the
+        ServiceAccount of the proxies it creates, the tailscale IngressClass
+        and the CRDs. Hardened to pass ConfigHub's guardrails. The OAuth
+        client the operator signs in with is a Secret named operator-oauth,
+        which the package does not create. Tailscale installs into the
+        tailscale namespace.
+  transformers:
+    # The chart names tailscale in every namespaced resource and in the
+    # subjects of its bindings.
+    - toolchain: Kubernetes/YAML
+      whereResource: ""
+      description: Set the namespace on every namespaced resource and on RBAC subjects.
+      invocations:
+        - name: set-namespace
+          args: ["{{ .Namespace }}"]
+    # The chart sets no security context and no resources on the operator.
+    # The security context defaults fill in only what is unset. The operator
+    # calls the Kubernetes API, so its ServiceAccount token stays mounted.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Harden the operator and give it requests and limits.
+      invocations:
+        - name: set-pod-container-security-context-defaults
+        - name: set-bool-path
+          args: ["apps/v1/Deployment", "spec.template.spec.automountServiceAccountToken", "true"]
+        - name: set-container-resources
+          args: ["operator", "all", "50m", "128Mi", "2"]
+    # The proxies the operator creates in its namespace run a privileged init
+    # container and use a TUN device, so the namespace enforces privileged.
+    # It warns at restricted, so anything else that lands there is reported.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
+      description: Pod Security labels for a namespace the proxies run in.
+      invocations:
+        - name: set-label
+          args: ["pod-security.kubernetes.io/enforce", "privileged"]
+        - name: set-label
+          args: ["pod-security.kubernetes.io/enforce-version", "latest"]
+        - name: set-label
+          args: ["pod-security.kubernetes.io/warn", "restricted"]
+        - name: set-label
+          args: ["pod-security.kubernetes.io/warn-version", "latest"]
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/namespace-not-privileged
+            - Tailscale proxy pods created here need a privileged init container and a TUN device; warn=restricted stays on
+    # Exceptions to ConfigHub guardrails the chart's design requires, each with
+    # the reason.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Guardrail exceptions for the operator Deployment.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rolling-update
+            - "Singleton operator: two running at once would contend for the same tailnet node state, so it is replaced, not rolled"
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/no-credentials-in-env
+            - "False positive: CLIENT_ID_FILE, CLIENT_SECRET_FILE and OPERATOR_SECRET hold a file path and a Secret name, not credentials"
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/Role' AND ConfigHub.ResourceName = '{{ .Namespace }}/operator'"
+      description: Guardrail exceptions for the operator's Role.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-endpoints-edit
+            - The operator manages EndpointSlices for its own proxies, in its own namespace only
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-secrets-access
+            - The operator keeps proxy state and auth keys in Secrets in its own namespace
+  validators:
+    - toolchain: Kubernetes/YAML
+      description: Default validators applied at the end of every render.
+      invocations:
+        - name: vet-schemas
+        - name: vet-merge-keys
+        - name: vet-format
