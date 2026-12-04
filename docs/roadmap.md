@@ -85,8 +85,12 @@ then Flux and Sveltos on the same code.
 
 ## 4. Helm charts
 
-Add `type: helm` with the first chart-sourced package. See
-[design.md](design.md#helm-charts).
+`type: helm` added with the first chart-sourced package, `tailscale-operator`
+v0.1.0 (chart 1.106.4). See [design.md](design.md#helm-charts). Installed into
+a ConfigHub Space with the guardrail packs selected, its Units had no gates and
+no warnings. Not yet run on a cluster.
+
+Left: what to do with chart hooks, when a chart has them.
 
 ## 5. Remove `packages/argocd` from the installer repository
 

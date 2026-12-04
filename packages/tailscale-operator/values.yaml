@@ -1,0 +1,16 @@
+# The values update.sh renders the chart with. Only what the chart's defaults
+# get wrong for a package; everything else is the chart's default.
+
+# Upstream leaves it empty, which renders OPERATOR_LOGIN_SERVER with an empty
+# value. Tailscale's own control plane.
+loginServer: https://controlplane.tailscale.com
+
+# Images from GHCR, the registry Tailscale publishes to beside Docker Hub, with
+# no anonymous pull limit. The tags are the chart's appVersion.
+operatorConfig:
+  image:
+    repository: ghcr.io/tailscale/k8s-operator
+    pullPolicy: IfNotPresent
+proxyConfig:
+  image:
+    repository: ghcr.io/tailscale/tailscale

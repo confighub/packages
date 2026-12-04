@@ -1,0 +1,9 @@
+# Where this package comes from. tools/latest reads type, repo and chart to
+# find the newest upstream version; tools/update moves the package to it.
+type: helm
+repo: https://pkgs.tailscale.com/helmcharts
+chart: tailscale-operator
+# The chart version this package vendors. Set by tools/update.
+version: 1.106.4
+# The namespace upstream installs into, which tools/test renders with.
+namespace: tailscale
