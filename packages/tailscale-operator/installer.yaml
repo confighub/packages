@@ -5,7 +5,7 @@ metadata:
   annotations:
     packages.confighub.com/upstream-version: 1.106.4
 installerMetadata:
-  version: v0.1.0
+  version: v0.1.1
 spec:
   bases:
     - name: default
@@ -40,6 +40,17 @@ spec:
           args: ["apps/v1/Deployment", "spec.template.spec.automountServiceAccountToken", "true"]
         - name: set-container-resources
           args: ["operator", "all", "50m", "128Mi", "2"]
+    # The operator runs a Tailscale node in-process (tsnet), which keeps its
+    # files under $HOME/.config. The root filesystem is read-only, so HOME
+    # points at an emptyDir.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: A writable HOME for the operator's Tailscale node.
+      invocations:
+        - name: set-container-volume-mount-path
+          args: ["operator", "tmp", "/tmp", "--volume-source=emptyDir"]
+        - name: set-env
+          args: ["operator", "HOME=/tmp"]
     # The proxies the operator creates in its namespace run a privileged init
     # container and use a TUN device, so the namespace enforces privileged.
     # It warns at restricted, so anything else that lands there is reported.
