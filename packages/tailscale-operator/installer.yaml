@@ -85,6 +85,10 @@ spec:
             - "Singleton operator: two running at once would contend for the same tailnet node state, so it is replaced, not rolled"
         - name: set-annotation
           args:
+            - exceptions.guardrails.confighub.com/replicas
+            - "Singleton operator: one replica by design, for the same reason it is replaced rather than rolled"
+        - name: set-annotation
+          args:
             - exceptions.guardrails.confighub.com/no-credentials-in-env
             - "False positive: CLIENT_ID_FILE, CLIENT_SECRET_FILE and OPERATOR_SECRET hold a file path and a Secret name, not credentials"
     - toolchain: Kubernetes/YAML

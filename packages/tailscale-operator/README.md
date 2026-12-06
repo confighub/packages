@@ -40,8 +40,8 @@ transformers make the render pass ConfigHub's guardrails:
   container and use a TUN device.
 - Guardrail exceptions, as `exceptions.guardrails.confighub.com/<rule>`
   annotations with their reasons: `namespace-not-privileged` on the
-  Namespace; `rolling-update` (the operator is a singleton, replaced rather
-  than rolled) and `no-credentials-in-env` (the variables hold a file path
+  Namespace; `rolling-update` and `replicas` (the operator is a singleton,
+  one replica, replaced rather than rolled) and `no-credentials-in-env` (the variables hold a file path
   and a Secret name) on the Deployment; `rbac-endpoints-edit` and
   `rbac-secrets-access` on the operator's Role.
 
