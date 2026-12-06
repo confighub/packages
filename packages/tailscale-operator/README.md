@@ -33,7 +33,7 @@ transformers make the render pass ConfigHub's guardrails:
   defaults, requests of 50m CPU and 128Mi memory, and limits of twice that.
   Its ServiceAccount token stays mounted, because it calls the Kubernetes API.
 - The root filesystem is read-only, so the operator gets an `emptyDir` at
-  `/tmp` and `HOME=/tmp`. Its in-process Tailscale node keeps its files under
+  `/tmp` (128Mi) and `HOME=/tmp`. Its in-process Tailscale node keeps its files under
   `$HOME/.config`.
 - The Namespace enforces the `privileged` Pod Security level and warns at
   `restricted`. The proxies the operator creates there run a privileged init
