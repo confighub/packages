@@ -5,7 +5,7 @@ metadata:
   annotations:
     packages.confighub.com/upstream-version: 1.106.4
 installerMetadata:
-  version: v0.1.1
+  version: v0.1.2
 spec:
   bases:
     - name: default
@@ -42,7 +42,8 @@ spec:
           args: ["operator", "all", "50m", "128Mi", "2"]
     # The operator runs a Tailscale node in-process (tsnet), which keeps its
     # files under $HOME/.config. The root filesystem is read-only, so HOME
-    # points at an emptyDir.
+    # points at an emptyDir, limited in size because its node state is small
+    # (the durable state is in the Secret named by OPERATOR_SECRET).
     - toolchain: Kubernetes/YAML
       whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
       description: A writable HOME for the operator's Tailscale node.
@@ -51,6 +52,8 @@ spec:
           args: ["operator", "tmp", "/tmp", "--volume-source=emptyDir"]
         - name: set-env
           args: ["operator", "HOME=/tmp"]
+        - name: set-string-path
+          args: ["apps/v1/Deployment", "spec.template.spec.volumes.?name=tmp.emptyDir.sizeLimit", "128Mi"]
     # The proxies the operator creates in its namespace run a privileged init
     # container and use a TUN device, so the namespace enforces privileged.
     # It warns at restricted, so anything else that lands there is reported.
@@ -80,6 +83,10 @@ spec:
           args:
             - exceptions.guardrails.confighub.com/rolling-update
             - "Singleton operator: two running at once would contend for the same tailnet node state, so it is replaced, not rolled"
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/replicas
+            - "Singleton operator: one replica by design, for the same reason it is replaced rather than rolled"
         - name: set-annotation
           args:
             - exceptions.guardrails.confighub.com/no-credentials-in-env
