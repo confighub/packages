@@ -1,0 +1,34 @@
+# The values update.sh renders the chart with. Only what the chart's defaults
+# get wrong for a package; everything else is the chart's default.
+
+# Resource names without the chart's name repeated in them: vpa-recommender.
+fullnameOverride: vpa
+
+# The recommender alone. ConfigHub holds each workload's requests, and
+# VerticalPodAutoscalers in update mode Off only recommend; the updater and the
+# admission controller would change pods' requests on the cluster, away from
+# the configuration that deployed them.
+admissionController:
+  enabled: false
+updater:
+  enabled: false
+
+# The chart's, plus a group: the recommender runs as nobody, and as nogroup
+# rather than the image's root group.
+podSecurityContext:
+  runAsGroup: 65534
+
+recommender:
+  # The chart sets none. The CPU is the VPA's own manifests'. Memory is
+  # requested as it is limited, so the recommender is not the first evicted
+  # when a node runs short; it grows with the number of pods it tracks. The
+  # ephemeral storage is for its logs.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 500Mi
+      ephemeral-storage: 100Mi
+    limits:
+      cpu: 200m
+      memory: 500Mi
+      ephemeral-storage: 1Gi

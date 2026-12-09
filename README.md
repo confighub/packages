@@ -20,8 +20,10 @@ for each.
 | [`argocd`](packages/argocd) | Argo CD, at the version in its [`upstream.yaml`](packages/argocd/upstream.yaml) | [argoproj/argo-cd](https://github.com/argoproj/argo-cd) |
 | [`crossplane`](packages/crossplane) | Crossplane, at the chart version in its [`upstream.yaml`](packages/crossplane/upstream.yaml), and optionally the AWS providers for EKS, EC2 and IAM | [crossplane chart](https://charts.crossplane.io/stable) |
 | [`flux`](packages/flux) | Flux, at the version in its [`upstream.yaml`](packages/flux/upstream.yaml) | [fluxcd/flux2](https://github.com/fluxcd/flux2) |
+| [`metrics-server`](packages/metrics-server) | metrics-server, at the chart version in its [`upstream.yaml`](packages/metrics-server/upstream.yaml) | [metrics-server chart](https://kubernetes-sigs.github.io/metrics-server/) |
 | [`sveltos`](packages/sveltos) | Sveltos, at the version in its [`upstream.yaml`](packages/sveltos/upstream.yaml) | [projectsveltos/sveltos](https://github.com/projectsveltos/sveltos) |
 | [`tailscale-operator`](packages/tailscale-operator) | The Tailscale Kubernetes operator, at the chart version in its [`upstream.yaml`](packages/tailscale-operator/upstream.yaml) | [tailscale-operator chart](https://pkgs.tailscale.com/helmcharts) |
+| [`vpa`](packages/vpa) | The Vertical Pod Autoscaler's recommender, at the chart version in its [`upstream.yaml`](packages/vpa/upstream.yaml) | [vertical-pod-autoscaler chart](https://kubernetes.github.io/autoscaler) |
 
 Packages are built with the [ConfigHub installer](https://github.com/confighub/installer);
 its [author guide](https://github.com/confighub/installer/blob/main/docs/author-guide.md)

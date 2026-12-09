@@ -1,0 +1,33 @@
+# Nothing reaches the pods in metrics-server's namespace but what the next
+# policy allows. Traffic from a pod's own node, such as the kubelet's probes,
+# is always allowed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: metrics-server
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# The API server serves metrics.k8s.io by calling metrics-server on 10250,
+# from addresses a policy cannot name, such as a managed control plane's, so
+# the port is open to any source.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-api-server
+  namespace: metrics-server
+  annotations:
+    exceptions.guardrails.confighub.com/netpol-no-allow-all-ingress: The API server calls metrics-server on 10250 from addresses a policy cannot name, such as a managed control plane's; no other port is open
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: metrics-server
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 10250
