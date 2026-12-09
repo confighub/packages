@@ -5,7 +5,7 @@ metadata:
   annotations:
     packages.confighub.com/upstream-version: 2.5.0
 installerMetadata:
-  version: v0.1.0
+  version: v0.1.1
 spec:
   bases:
     - name: default
@@ -76,12 +76,7 @@ spec:
       invocations:
         - name: set-label
           args: ["pod-security.kubernetes.io/enforce", "restricted"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/enforce-version", "latest"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/warn", "restricted"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/warn-version", "latest"]
+        - name: set-pod-security-defaults
     # Exceptions to ConfigHub guardrails that Crossplane's design requires,
     # each with the reason.
     - toolchain: Kubernetes/YAML
