@@ -86,17 +86,13 @@ empty, and Crossplane's init container fills them in. A pod's containers, its
 init containers included, do not start until the Secrets its volumes name
 exist, so Crossplane cannot create them itself.
 
-ConfigHub keeps no Secrets, so `cub package install` does not upload them. It
-writes them to the `out/secrets` directory of its work directory, which it
-names. Release the Space, which creates the namespace, and then apply them:
-
-```bash
-kubectl apply -f <work-dir>/out/secrets/
-```
-
-Until then Crossplane's pod waits before its init container, with
-`FailedMount` events naming the missing Secrets, and an Argo CD sync waits
-with it. Crossplane fills them in when it starts.
+They hold no values, so `cub package install` uploads them as Units, and
+releasing the Space applies them with the rest. Crossplane fills them in when
+it starts. `cub k8s refresh` leaves what it writes there on the cluster rather
+than bringing it into the Units. This takes `cub` v0.11.36 or later; an earlier
+one writes the three Secrets to the `out/secrets` directory of its work
+directory instead, to be applied with `kubectl apply -f` after the Space is
+released.
 
 With the `aws` component, the ProviderConfig reads AWS credentials from the
 key `credentials` of a Secret named `aws-credentials` in Crossplane's
