@@ -1,0 +1,29 @@
+# The runtime of every provider and function that names no runtime config of
+# its own. Crossplane creates it with no seccomp profile and the container
+# runtime's default capabilities, so the restricted namespace would refuse the
+# pods; this one adds both. Its CRD is installed by Crossplane's init
+# container, so it is applied after Crossplane is up.
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: default
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          securityContext:
+            runAsNonRoot: true
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: package-runtime
+              securityContext:
+                allowPrivilegeEscalation: false
+                runAsNonRoot: true
+                capabilities:
+                  drop: ["ALL"]

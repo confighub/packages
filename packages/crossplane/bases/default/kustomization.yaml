@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # The chart as update.sh renders it: Crossplane and its RBAC manager, their
+  # RBAC, the aggregated ClusterRoles for people, and the webhook Service. The
+  # chart has no CRDs; Crossplane's init container installs them.
+  - upstream/crossplane.yaml
+  # The runtime of the providers and functions Crossplane installs.
+  - deployment-runtime-config.yaml
+  # Ingress to the namespace's pods: the webhook port only.
+  - network-policies.yaml

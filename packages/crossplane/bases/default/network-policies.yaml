@@ -1,0 +1,33 @@
+# Nothing reaches the pods in Crossplane's namespace but what the next policy
+# allows. Traffic from a pod's own node, such as the kubelet's probes, is
+# always allowed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: crossplane-system
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# Every pod Crossplane runs here serves on 9443: Crossplane its admission and
+# conversion webhooks, the providers their CRDs' conversion webhooks, and the
+# functions the gRPC endpoint Crossplane calls. The API server calls the
+# webhooks from addresses a policy cannot name, such as a managed control
+# plane's, so the port is open to any source.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-webhooks
+  namespace: crossplane-system
+  annotations:
+    exceptions.guardrails.confighub.com/netpol-no-allow-all-ingress: The API server calls the webhooks on 9443 from addresses a policy cannot name, such as a managed control plane's; no other port is open
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 9443

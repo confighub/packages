@@ -1,7 +1,7 @@
 # ConfigHub packages
 
 Installer packages of software that has no repository of ours to be published
-from: Argo CD, Flux, Sveltos, the Tailscale operator, and more to come. Each directory under
+from: Argo CD, Crossplane, Flux, Sveltos, the Tailscale operator, and more to come. Each directory under
 [`packages/`](packages) is one package, published as
 `ghcr.io/confighub/packages/<name>:<version>`, where `cub` finds it by name:
 
@@ -18,6 +18,7 @@ for each.
 | Package | Installs | Upstream |
 | --- | --- | --- |
 | [`argocd`](packages/argocd) | Argo CD, at the version in its [`upstream.yaml`](packages/argocd/upstream.yaml) | [argoproj/argo-cd](https://github.com/argoproj/argo-cd) |
+| [`crossplane`](packages/crossplane) | Crossplane, at the chart version in its [`upstream.yaml`](packages/crossplane/upstream.yaml), and optionally the AWS providers for EKS, EC2 and IAM | [crossplane chart](https://charts.crossplane.io/stable) |
 | [`flux`](packages/flux) | Flux, at the version in its [`upstream.yaml`](packages/flux/upstream.yaml) | [fluxcd/flux2](https://github.com/fluxcd/flux2) |
 | [`sveltos`](packages/sveltos) | Sveltos, at the version in its [`upstream.yaml`](packages/sveltos/upstream.yaml) | [projectsveltos/sveltos](https://github.com/projectsveltos/sveltos) |
 | [`tailscale-operator`](packages/tailscale-operator) | The Tailscale Kubernetes operator, at the chart version in its [`upstream.yaml`](packages/tailscale-operator/upstream.yaml) | [tailscale-operator chart](https://pkgs.tailscale.com/helmcharts) |
