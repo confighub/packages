@@ -1,0 +1,10 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # The chart as update.sh renders it: metrics-server, its RBAC, its Service,
+  # its PodDisruptionBudget, and the APIService that serves metrics.k8s.io
+  # from it.
+  - upstream/metrics-server.yaml
+  # Ingress to the namespace's pods: the port the API server calls only.
+  - network-policies.yaml

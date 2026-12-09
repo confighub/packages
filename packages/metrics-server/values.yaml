@@ -1,0 +1,47 @@
+# The values update.sh renders the chart with. Only what the chart's defaults
+# get wrong for a package; everything else is the chart's default.
+
+# Two replicas, on different nodes, and a PodDisruptionBudget keeping one up:
+# the API server's metrics.k8s.io API, which the Horizontal and Vertical Pod
+# Autoscalers and kubectl top read, is unavailable while no replica is. These
+# are the settings of metrics-server's high-availability manifests.
+replicas: 2
+podDisruptionBudget:
+  enabled: true
+  minAvailable: 1
+  # A pod that is not ready keeps nothing available, so a drain may evict it.
+  unhealthyPodEvictionPolicy: AlwaysAllow
+affinity:
+  podAntiAffinity:
+    requiredDuringSchedulingIgnoredDuringExecution:
+      - labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: metrics-server
+        topologyKey: kubernetes.io/hostname
+# One replica is replaced at a time, before its successor starts: with the
+# replicas on different nodes, a surge pod has no node to go to when there
+# are as many nodes as replicas.
+updateStrategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 0
+    maxUnavailable: 1
+
+# The chart's, but as the distroless image's nonroot user and group, rather
+# than user 1000 and the image's root group.
+securityContext:
+  runAsUser: 65532
+  runAsGroup: 65532
+
+# The chart's requests, and limits. Memory is limited to what is requested, so
+# metrics-server is not the first evicted when a node runs short. The
+# ephemeral storage is for its logs and the certificate it writes to /tmp.
+resources:
+  requests:
+    cpu: 100m
+    memory: 200Mi
+    ephemeral-storage: 100Mi
+  limits:
+    cpu: "1"
+    memory: 200Mi
+    ephemeral-storage: 1Gi

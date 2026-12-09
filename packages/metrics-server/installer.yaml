@@ -1,0 +1,77 @@
+apiVersion: installer.confighub.com/v1alpha1
+kind: Package
+metadata:
+  name: metrics-server
+  annotations:
+    packages.confighub.com/upstream-version: 3.14.0
+installerMetadata:
+  version: v0.1.0
+spec:
+  bases:
+    - name: default
+      path: bases/default
+      default: true
+      description: |
+        metrics-server, as its Helm chart installs it with the values in
+        values.yaml: two replicas and their PodDisruptionBudget, the RBAC, the
+        Service, and the APIService that serves metrics.k8s.io from it, which
+        the Horizontal and Vertical Pod Autoscalers and kubectl top read.
+        Hardened to pass ConfigHub's guardrails. Installs into the
+        metrics-server namespace, apart from the RoleBinding that lets it read
+        the API server's authentication configuration, which is in
+        kube-system.
+  transformers:
+    - toolchain: Kubernetes/YAML
+      whereResource: ""
+      description: Set the namespace on every namespaced resource and on RBAC subjects.
+      invocations:
+        - name: set-namespace
+          args: ["{{ .Namespace }}"]
+    # The Role it binds, extension-apiserver-authentication-reader, and the
+    # ConfigMap that Role reads are in kube-system, so the binding is too.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/RoleBinding' AND ConfigHub.ResourceNameWithoutScope = 'metrics-server-auth-reader'"
+      description: Keep the authentication reader's RoleBinding in kube-system.
+      invocations:
+        - name: set-yq
+          args: ['.metadata.namespace = "kube-system"']
+    # The APIService names metrics-server's Service by its namespace.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apiregistration.k8s.io/v1/APIService'"
+      description: Point the APIService at the Service in the install namespace.
+      invocations:
+        - name: set-string-path
+          args: ["apiregistration.k8s.io/v1/APIService", "spec.service.namespace", "{{ .Namespace }}"]
+    # metrics-server writes only its serving certificate to /tmp.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Bound the size of the /tmp volume.
+      invocations:
+        - name: set-yq
+          args: ['(.spec.template.spec.volumes[] | select(.name == "tmp")).emptyDir.sizeLimit = "64Mi"']
+    # The container falls back to its log for a termination message, so a
+    # crash says why in the pod's status.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Termination messages fall back to the container log.
+      invocations:
+        - name: set-yq
+          args: ['.spec.template.spec.containers[].terminationMessagePolicy = "FallbackToLogsOnError"']
+    # metrics-server meets the restricted Pod Security Standard, so its
+    # namespace enforces it, rather than the baseline that
+    # set-pod-security-defaults enforces when the label is missing. The
+    # function sets the other labels.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
+      description: Pod Security labels for the namespace, enforcing restricted.
+      invocations:
+        - name: set-label
+          args: ["pod-security.kubernetes.io/enforce", "restricted"]
+        - name: set-pod-security-defaults
+  validators:
+    - toolchain: Kubernetes/YAML
+      description: Default validators applied at the end of every render.
+      invocations:
+        - name: vet-schemas
+        - name: vet-merge-keys
+        - name: vet-format

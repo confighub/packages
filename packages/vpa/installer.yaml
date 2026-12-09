@@ -1,0 +1,64 @@
+apiVersion: installer.confighub.com/v1alpha1
+kind: Package
+metadata:
+  name: vpa
+  annotations:
+    packages.confighub.com/upstream-version: 0.18.0
+installerMetadata:
+  version: v0.1.0
+spec:
+  bases:
+    - name: default
+      path: bases/default
+      default: true
+      description: |
+        The Vertical Pod Autoscaler's recommender, as Kubernetes' chart
+        installs it with the values in values.yaml: the VerticalPodAutoscaler
+        and VerticalPodAutoscalerCheckpoint CRDs, the recommender, its RBAC and
+        its PodDisruptionBudget. No updater and no admission controller: the
+        recommender writes each VerticalPodAutoscaler's recommendation into its
+        status, and pods keep the requests their configuration gives them.
+        Hardened to pass ConfigHub's guardrails. Installs into the vpa
+        namespace.
+  transformers:
+    - toolchain: Kubernetes/YAML
+      whereResource: ""
+      description: Set the namespace on every namespaced resource and on RBAC subjects.
+      invocations:
+        - name: set-namespace
+          args: ["{{ .Namespace }}"]
+    # The recommender meets the restricted Pod Security Standard, so the namespace
+    # enforces it, rather than the baseline that set-pod-security-defaults
+    # enforces when the label is missing. The function sets the other labels.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
+      description: Pod Security labels for the namespace, enforcing restricted.
+      invocations:
+        - name: set-label
+          args: ["pod-security.kubernetes.io/enforce", "restricted"]
+        - name: set-pod-security-defaults
+    # The recommender falls back to its log for a termination message, so a
+    # crash says why in the pod's status.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Termination messages fall back to the container log.
+      invocations:
+        - name: set-yq
+          args: ['.spec.template.spec.containers[].terminationMessagePolicy = "FallbackToLogsOnError"']
+    # Exceptions to ConfigHub guardrails that the VPA's design requires, each
+    # with the reason.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/ClusterRole' AND ConfigHub.ResourceNameWithoutScope = 'vpa-recommender-target-reader'"
+      description: Guardrail exceptions for the recommender's ClusterRole.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-no-wildcards
+            - A VerticalPodAutoscaler can target any kind with a scale subresource, in any API group, so the recommender reads the scale subresource of every kind, and nothing else of them
+  validators:
+    - toolchain: Kubernetes/YAML
+      description: Default validators applied at the end of every render.
+      invocations:
+        - name: vet-schemas
+        - name: vet-merge-keys
+        - name: vet-format
