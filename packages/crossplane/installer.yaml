@@ -5,7 +5,7 @@ metadata:
   annotations:
     packages.confighub.com/upstream-version: 2.5.0
 installerMetadata:
-  version: v0.1.1
+  version: v0.1.2
 spec:
   bases:
     - name: default
