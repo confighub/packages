@@ -1,0 +1,19 @@
+# The ProviderConfig the cluster-scoped AWS managed resources name when they
+# name none, as cub eks-cp's Units do. It reads AWS credentials, in the AWS CLI
+# credentials file format, from the key credentials of a Secret named
+# aws-credentials in Crossplane's namespace, which the package does not
+# create. Its CRD comes with the family provider, so it is applied last.
+apiVersion: aws.upbound.io/v1beta1
+kind: ProviderConfig
+metadata:
+  name: default
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  credentials:
+    source: Secret
+    secretRef:
+      namespace: crossplane-system
+      name: aws-credentials
+      key: credentials

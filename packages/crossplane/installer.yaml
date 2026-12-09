@@ -1,0 +1,145 @@
+apiVersion: installer.confighub.com/v1alpha1
+kind: Package
+metadata:
+  name: crossplane
+  annotations:
+    packages.confighub.com/upstream-version: 2.5.0
+installerMetadata:
+  version: v0.1.0
+spec:
+  bases:
+    - name: default
+      path: bases/default
+      default: true
+      description: |
+        Crossplane as its Helm chart installs it, with the values in
+        values.yaml: Crossplane and its RBAC manager, their RBAC, the
+        aggregated ClusterRoles for people, and the webhook Service. Crossplane
+        installs its own CRDs when it starts. Hardened to pass ConfigHub's
+        guardrails, with a default DeploymentRuntimeConfig under which the
+        providers and functions it installs meet the restricted Pod Security
+        Standard too. Crossplane installs into the crossplane-system namespace.
+  components:
+    - name: aws
+      path: components/aws
+      description: |
+        The crossplane-contrib AWS providers for EKS, EC2 and IAM, which cub
+        eks-cp's Units need, and the default ProviderConfig, which reads AWS
+        credentials from a Secret named aws-credentials that the package does
+        not create.
+      transformers:
+        - toolchain: Kubernetes/YAML
+          whereResource: "ConfigHub.ResourceType = 'aws.upbound.io/v1beta1/ProviderConfig'"
+          description: The credentials Secret is in Crossplane's namespace.
+          invocations:
+            - name: set-string-path
+              args: ["aws.upbound.io/v1beta1/ProviderConfig", "spec.credentials.secretRef.namespace", "{{ .Namespace }}"]
+  transformers:
+    # The chart names crossplane-system in every namespaced resource and in the
+    # subjects of its bindings.
+    - toolchain: Kubernetes/YAML
+      whereResource: ""
+      description: Set the namespace on every namespaced resource and on RBAC subjects.
+      invocations:
+        - name: set-namespace
+          args: ["{{ .Namespace }}"]
+    # Every container, init containers included, falls back to its log for a
+    # termination message, so a crash says why in the pod's status.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Termination messages fall back to the container log.
+      invocations:
+        - name: set-yq
+          args: ['(.spec.template.spec.containers[], .spec.template.spec.initContainers[]).terminationMessagePolicy = "FallbackToLogsOnError"']
+    # The chart writes the cache volumes' medium as null when it is the
+    # default, which the cluster does not keep, so the config would never
+    # match what is live.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment' AND ConfigHub.ResourceName = '{{ .Namespace }}/crossplane'"
+      description: Drop the null medium of the cache volumes.
+      invocations:
+        - name: set-yq
+          args: ['del(.spec.template.spec.volumes[] | select(.emptyDir.medium == null) | .emptyDir.medium)']
+    # The chart gives Crossplane only a startup probe. Its health port serves
+    # /readyz, which is ready once the webhook server has started.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment' AND ConfigHub.ResourceName = '{{ .Namespace }}/crossplane'"
+      description: A readiness probe for Crossplane.
+      invocations:
+        - name: set-yq
+          args: ['(.spec.template.spec.containers[] | select(.name == "crossplane")).readinessProbe = {"httpGet": {"path": "/readyz", "port": "readyz"}, "periodSeconds": 10}']
+    # Crossplane, the RBAC manager, and the providers and functions Crossplane
+    # starts all meet the restricted Pod Security Standard.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
+      description: Pod Security labels for Crossplane's namespace.
+      invocations:
+        - name: set-label
+          args: ["pod-security.kubernetes.io/enforce", "restricted"]
+        - name: set-label
+          args: ["pod-security.kubernetes.io/enforce-version", "latest"]
+        - name: set-label
+          args: ["pod-security.kubernetes.io/warn", "restricted"]
+        - name: set-label
+          args: ["pod-security.kubernetes.io/warn-version", "latest"]
+    # Exceptions to ConfigHub guardrails that Crossplane's design requires,
+    # each with the reason.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment' AND ConfigHub.ResourceName = '{{ .Namespace }}/crossplane'"
+      description: Guardrail exceptions for the Crossplane Deployment.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/no-credentials-in-env
+            - "False positive: TLS_SERVER_SECRET_NAME, TLS_CLIENT_SECRET_NAME and TLS_CA_SECRET_NAME hold Secret names, not credentials"
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/ClusterRole' AND ConfigHub.ResourceNameWithoutScope = 'crossplane:system:aggregate-to-crossplane'"
+      description: Guardrail exceptions for Crossplane's own ClusterRole.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-no-wildcards
+            - Crossplane installs and serves CRDs of any name, and manages every kind in its own API groups
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-secrets-access
+            - Crossplane keeps its webhook TLS certificates in Secrets and reads package pull secrets
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/ClusterRole' AND ConfigHub.ResourceNameWithoutScope = 'crossplane-rbac-manager'"
+      description: Guardrail exceptions for the RBAC manager's ClusterRole.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-no-wildcards
+            - The RBAC manager binds the ClusterRoles it creates for each provider, and manages only those bindings
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-no-privilege-escalation
+            - The RBAC manager creates and binds ClusterRoles granting each provider the permissions it needs, which takes escalate and bind
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/ClusterRole' AND ConfigHub.ResourceNameWithoutScope IN ('crossplane:aggregate-to-admin', 'crossplane:aggregate-to-edit')"
+      description: Guardrail exceptions for the roles people are granted to work with Crossplane.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-no-wildcards
+            - Aggregated into crossplane-admin and crossplane-edit, the roles for people who manage Crossplane, over every kind in Crossplane's API groups
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-secrets-access
+            - Aggregated into crossplane-admin and crossplane-edit, whose holders manage the Secrets composite resources write connection details to
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/ClusterRole' AND ConfigHub.ResourceNameWithoutScope IN ('crossplane:aggregate-to-view', 'crossplane:aggregate-to-browse')"
+      description: Guardrail exceptions for the read-only roles people are granted.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-no-wildcards
+            - Aggregated into crossplane-view and crossplane-browse, read-only roles over every kind in Crossplane's API groups
+  validators:
+    - toolchain: Kubernetes/YAML
+      description: Default validators applied at the end of every render.
+      invocations:
+        - name: vet-schemas
+        - name: vet-merge-keys
+        - name: vet-format

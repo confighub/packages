@@ -1,0 +1,32 @@
+# The values update.sh renders the chart with. Only what the chart's defaults
+# get wrong for a package; everything else is the chart's default.
+
+# The chart runs Crossplane and its RBAC manager as a non-root user with a
+# read-only root filesystem, but sets no seccomp profile and keeps the
+# container runtime's default capabilities, which the restricted Pod Security
+# Standard refuses. The same settings, plus those, for both Deployments and
+# their init containers.
+podSecurityContextCrossplane:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContextCrossplane:
+  runAsUser: 65532
+  runAsGroup: 65532
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+podSecurityContextRBACManager:
+  runAsNonRoot: true
+  seccompProfile:
+    type: RuntimeDefault
+securityContextRBACManager:
+  runAsUser: 65532
+  runAsGroup: 65532
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]

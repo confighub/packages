@@ -1,0 +1,33 @@
+# The AWS providers for EKS, EC2 and IAM, from the crossplane-contrib
+# provider-upjet-aws family. Crossplane installs the family provider, which
+# owns the ProviderConfig, as their dependency. Their CRDs are installed by
+# Crossplane once Crossplane is up.
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-aws-eks
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-eks:v2.10.0
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-aws-ec2
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-ec2:v2.10.0
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  name: provider-aws-iam
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  package: xpkg.crossplane.io/crossplane-contrib/provider-aws-iam:v2.10.0
