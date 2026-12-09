@@ -57,19 +57,17 @@ spec:
       invocations:
         - name: set-yq
           args: ['.spec.template.spec.containers[].terminationMessagePolicy = "FallbackToLogsOnError"']
-    # metrics-server meets the restricted Pod Security Standard.
+    # metrics-server meets the restricted Pod Security Standard, so its
+    # namespace enforces it, rather than the baseline that
+    # set-pod-security-defaults enforces when the label is missing. The
+    # function sets the other labels.
     - toolchain: Kubernetes/YAML
       whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
-      description: Pod Security labels for metrics-server's namespace.
+      description: Pod Security labels for the namespace, enforcing restricted.
       invocations:
         - name: set-label
           args: ["pod-security.kubernetes.io/enforce", "restricted"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/enforce-version", "latest"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/warn", "restricted"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/warn-version", "latest"]
+        - name: set-pod-security-defaults
   validators:
     - toolchain: Kubernetes/YAML
       description: Default validators applied at the end of every render.

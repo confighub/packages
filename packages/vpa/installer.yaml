@@ -27,19 +27,16 @@ spec:
       invocations:
         - name: set-namespace
           args: ["{{ .Namespace }}"]
-    # The recommender meets the restricted Pod Security Standard.
+    # The recommender meets the restricted Pod Security Standard, so the namespace
+    # enforces it, rather than the baseline that set-pod-security-defaults
+    # enforces when the label is missing. The function sets the other labels.
     - toolchain: Kubernetes/YAML
       whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
-      description: Pod Security labels for the recommender's namespace.
+      description: Pod Security labels for the namespace, enforcing restricted.
       invocations:
         - name: set-label
           args: ["pod-security.kubernetes.io/enforce", "restricted"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/enforce-version", "latest"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/warn", "restricted"]
-        - name: set-label
-          args: ["pod-security.kubernetes.io/warn-version", "latest"]
+        - name: set-pod-security-defaults
     # The recommender falls back to its log for a termination message, so a
     # crash says why in the pod's status.
     - toolchain: Kubernetes/YAML
