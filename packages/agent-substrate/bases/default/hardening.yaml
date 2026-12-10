@@ -1,0 +1,158 @@
+# Security settings upstream leaves unset, added so that every workload but
+# atelet and PostgreSQL meets the Kubernetes "restricted" Pod Security Standard,
+# and all but atelet run with a read-only root filesystem. Checked against a
+# running v1.0.1 install: none of these containers writes outside its volumes.
+# atelet is left as upstream has it: it is the node agent that starts
+# sandboxes, and needs root, host paths and file capabilities.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ate-api-server
+  namespace: ate-system
+spec:
+  template:
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: objectstore-plugin
+          securityContext:
+            readOnlyRootFilesystem: true
+      containers:
+        - name: ate-api-server
+          securityContext:
+            readOnlyRootFilesystem: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ate-controller
+  namespace: ate-system
+spec:
+  template:
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ate-idp-server
+  namespace: ate-system
+spec:
+  template:
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ate-idp-server
+          securityContext:
+            readOnlyRootFilesystem: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atenet-egress
+  namespace: ate-system
+spec:
+  template:
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: envoy
+          securityContext:
+            readOnlyRootFilesystem: true
+        - name: ext-proc
+          securityContext:
+            readOnlyRootFilesystem: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: atenet-router
+  namespace: ate-system
+spec:
+  template:
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: atenet-router
+          securityContext:
+            readOnlyRootFilesystem: true
+        - name: envoy
+          securityContext:
+            readOnlyRootFilesystem: true
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: k8s-credential-provider
+  namespace: ate-system
+spec:
+  template:
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: podcertificate-controller
+  namespace: podcertificate-controller-system
+spec:
+  template:
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+---
+# PostgreSQL starts as root and steps down to the postgres user itself, as
+# upstream has it: its TLS key is a pod certificate, which PostgreSQL accepts
+# with group read access only when root owns the file, and the kubelet gives the
+# file to the pod's user when one is set. So the pod sets no user, and the
+# container keeps only the capabilities the entrypoint uses to step down and to
+# own its data directory.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres
+  namespace: ate-system
+spec:
+  template:
+    spec:
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        - name: tls-reloader
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      containers:
+        - name: postgres
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+              add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+---
+# The controller's own namespace holds nothing but the controller, which meets
+# "restricted" with the settings above.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: podcertificate-controller-system
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest

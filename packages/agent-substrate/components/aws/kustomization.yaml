@@ -1,0 +1,54 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# For Amazon EKS. Upstream's manifests are written for GKE: snapshots go to
+# GCS, and atelet reads the kubelet's image credential provider from GKE's
+# node paths.
+patches:
+  # The objectstore-plugin sidecars store snapshots in S3. They take AWS
+  # credentials from the SDK's default chain, so give the ate-api-server and
+  # atelet ServiceAccounts a role that reads and writes the snapshot bucket
+  # (IRSA or EKS Pod Identity). The aws_region input sets the Region.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: ate-api-server
+        namespace: ate-system
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: objectstore-plugin
+                env:
+                  - name: ATE_STORAGE_BACKEND
+                    value: s3
+                  - name: AWS_REGION
+                    value: us-east-1
+  # atelet: the same, and the image credential provider of the EKS optimized
+  # Amazon Linux 2023 AMI, so actors can run images from private ECR.
+  - patch: |-
+      apiVersion: apps/v1
+      kind: DaemonSet
+      metadata:
+        name: atelet
+        namespace: ate-system
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: objectstore-plugin
+                env:
+                  - name: ATE_STORAGE_BACKEND
+                    value: s3
+                  - name: AWS_REGION
+                    value: us-east-1
+            volumes:
+              - name: image-credential-provider-bin
+                hostPath:
+                  path: /etc/eks/image-credential-provider
+                  type: Directory
+              - name: image-credential-provider-config
+                hostPath:
+                  path: /etc/eks/image-credential-provider/config.json
+                  type: File

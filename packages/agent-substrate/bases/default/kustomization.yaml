@@ -1,0 +1,120 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Agent Substrate's control plane as upstream's ate-setup installs it on a
+# cluster that is not kind, with the gVisor sandbox class and the bundled
+# PostgreSQL. The resources are upstream's manifests, one file each, since its
+# own kustomization (ate-install/base) names files outside its directory.
+# ate-controller.yaml carries the ate-system Namespace.
+# Left out: atenet-router-monitoring.yaml (a GKE PodMonitoring), the microVM
+# sandbox config (a template that needs guest assets staged first), and the
+# kind, Cloud SQL, agentgateway and benchmark variants.
+resources:
+  - upstream/ate-install/generated/ate.dev_csidriverconfigs.yaml
+  - upstream/ate-install/generated/ate.dev_sandboxconfigs.yaml
+  - upstream/ate-install/generated/ate.dev_workerpools.yaml
+  - upstream/ate-install/generated/role.yaml
+  - upstream/ate-install/pod-certificate-controller.yaml
+  - upstream/ate-install/postgres/postgres.yaml
+  - upstream/postgres-init.yaml
+  - upstream/ate-install/ate-api-server.yaml
+  - upstream/ate-install/ate-idp-server.yaml
+  - upstream/ate-install/ate-controller.yaml
+  - upstream/ate-install/atelet.yaml
+  - upstream/ate-install/atenet-router.yaml
+  - upstream/ate-install/atenet-egress.yaml
+  - upstream/ate-install/ate-otel-config.yaml
+  - upstream/ate-install/ate-system-networkpolicies.yaml
+  - upstream/ate-install/sandboxconfig-validation.yaml
+  - upstream/ate-install/sandboxconfig-gvisor.yaml
+  - upstream/egress-credential-injection/k8s-credential-provider.yaml
+  - upstream/egress-credential-injection/namespace-policy.yaml
+  - configmaps.yaml
+# The images of an upstream release, which update.sh pins at its tag.
+images:
+  - name: ghcr.io/agent-substrate/substrate/ateapi
+    newTag: v1.0.1
+  - name: ghcr.io/agent-substrate/substrate/ate-idp-server
+    newTag: v1.0.1
+  - name: ghcr.io/agent-substrate/substrate/atecontroller
+    newTag: v1.0.1
+  - name: ghcr.io/agent-substrate/substrate/atelet
+    newTag: v1.0.1
+  - name: ghcr.io/agent-substrate/substrate/atenet
+    newTag: v1.0.1
+  - name: ghcr.io/agent-substrate/substrate/envoy-dataplane
+    newTag: v1.0.1
+  - name: ghcr.io/agent-substrate/substrate/objectstore-plugin
+    newTag: v1.0.1
+  - name: ghcr.io/agent-substrate/substrate/podcertcontroller
+    newTag: v1.0.1
+  - name: ghcr.io/agent-substrate/substrate/kubernetes-secrets
+    newTag: v1.0.1
+# The arguments ate-setup appends to upstream's manifests at install time.
+patches:
+  # Who owns the root of the authorization tree before any policy exists:
+  # kubectl-ate's ServiceAccount, upstream's default.
+  - target:
+      kind: Deployment
+      name: ate-api-server
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --authz-bootstrap-owners=system:serviceaccount:ate-system:ate-client
+  # The iss claim of actor JWTs, served by the idp Service.
+  - target:
+      kind: Deployment
+      name: ate-idp-server
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --issuer=https://idp.ate-system.svc
+  # Which clients the ingress router lets reach actors. Empty lets none; the
+  # ingress_allowed_spiffe_ids input sets it.
+  - target:
+      kind: Deployment
+      name: atenet-router
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/args/-
+        value: --ingress-allowed-spiffe-ids=
+  # The bundled credential provider, which injects credentials from
+  # Kubernetes Secrets into egress an EgressPolicy names.
+  - target:
+      kind: Deployment
+      name: atenet-egress
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/1/args/-
+        value: --credential-provider-name=k8s.io
+      - op: add
+        path: /spec/template/spec/containers/1/args/-
+        value: --credential-provider-address=k8s-credential-provider.ate-system.svc:50051
+      - op: add
+        path: /spec/template/spec/containers/1/args/-
+        value: --credential-provider-server-name=k8s-credential-provider.ate-system.svc
+      - op: add
+        path: /spec/template/spec/containers/1/args/-
+        value: --credential-provider-ca-file=/run/servicedns.podcert.ate.dev/trust-bundle.pem
+      - op: add
+        path: /spec/template/spec/containers/1/args/-
+        value: --credential-provider-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem
+  # The role script runs when PostgreSQL first starts on an empty volume.
+  # ate-setup runs it by exec into the pod after the rollout.
+  - target:
+      kind: StatefulSet
+      name: postgres
+    patch: |-
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value:
+          name: postgres-init
+          configMap:
+            name: postgres-init
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value:
+          name: postgres-init
+          mountPath: /docker-entrypoint-initdb.d
+          readOnly: true
+  # Security contexts upstream leaves unset; see the file.
+  - path: hardening.yaml

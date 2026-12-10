@@ -17,6 +17,7 @@ for each.
 
 | Package | Installs | Upstream |
 | --- | --- | --- |
+| [`agent-substrate`](packages/agent-substrate) | Agent Substrate's control plane, at the version in its [`upstream.yaml`](packages/agent-substrate/upstream.yaml) | [agent-substrate/substrate](https://github.com/agent-substrate/substrate) |
 | [`argocd`](packages/argocd) | Argo CD, at the version in its [`upstream.yaml`](packages/argocd/upstream.yaml) | [argoproj/argo-cd](https://github.com/argoproj/argo-cd) |
 | [`crossplane`](packages/crossplane) | Crossplane, at the chart version in its [`upstream.yaml`](packages/crossplane/upstream.yaml), and optionally the AWS providers for EKS, EC2 and IAM | [crossplane chart](https://charts.crossplane.io/stable) |
 | [`flux`](packages/flux) | Flux, at the version in its [`upstream.yaml`](packages/flux/upstream.yaml) | [fluxcd/flux2](https://github.com/fluxcd/flux2) |

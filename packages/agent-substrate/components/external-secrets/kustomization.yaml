@@ -1,0 +1,9 @@
+apiVersion: kustomize.config.k8s.io/v1alpha1
+kind: Component
+
+# The keys Substrate signs with, read from a secret store by External Secrets
+# instead of created on the cluster by hand. Each remote secret is one JSON
+# object whose keys are the Secret's keys and whose values are base64, which
+# is the "data" of the Secret kubectl-ate admin writes (see the README).
+resources:
+  - external-secrets.yaml
