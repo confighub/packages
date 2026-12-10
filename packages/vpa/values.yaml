@@ -19,6 +19,12 @@ podSecurityContext:
   runAsGroup: 65534
 
 recommender:
+  # Its defaults recommend at least 25m of CPU and 250Mi of memory per pod,
+  # more than many small pods use; a recommendation at that floor would raise
+  # their requests. Lower floors keep recommendations close to what pods use.
+  extraArgs:
+    - --pod-recommendation-min-cpu-millicores=10
+    - --pod-recommendation-min-memory-mb=32
   # The chart sets none. The CPU is the VPA's own manifests'. Memory is
   # requested as it is limited, so the recommender is not the first evicted
   # when a node runs short; it grows with the number of pods it tracks. The

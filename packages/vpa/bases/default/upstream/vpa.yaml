@@ -1450,6 +1450,8 @@ spec:
             - --leader-elect-renew-deadline=10s
             - --leader-elect-retry-period=2s
             - --v=4
+            - --pod-recommendation-min-cpu-millicores=10
+            - --pod-recommendation-min-memory-mb=32
           ports:
             - name: prometheus
               containerPort: 8942
