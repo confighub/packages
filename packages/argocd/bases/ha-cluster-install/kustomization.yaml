@@ -10,7 +10,7 @@ resources:
 images:
   - name: quay.io/argoproj/argocd
     newName: quay.io/argoproj/argocd
-    newTag: v3.6.4
+    newTag: v3.6.6
 patches:
   # Argo CD applies client-side by default, which keeps the whole object in
   # an annotation that may hold 262144 bytes. The applicationsets CRD is

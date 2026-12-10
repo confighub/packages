@@ -3,6 +3,6 @@
 type: github-release
 repo: argoproj/argo-cd
 # The upstream version this package vendors. Set by tools/update.
-version: v3.6.4
+version: v3.6.6
 # The namespace upstream installs into, which tools/test renders with.
 namespace: argocd
