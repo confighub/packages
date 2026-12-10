@@ -22,9 +22,15 @@ recommender:
   # Its defaults recommend at least 25m of CPU and 250Mi of memory per pod,
   # more than many small pods use; a recommendation at that floor would raise
   # their requests. Lower floors keep recommendations close to what pods use.
+  #
+  # It recomputes recommendations, and samples usage, every 2 minutes rather
+  # than every minute: half as many writes of each VerticalPodAutoscaler's
+  # status, which tools that copy it elsewhere follow, for samples still
+  # frequent enough to catch what a pod uses.
   extraArgs:
     - --pod-recommendation-min-cpu-millicores=10
     - --pod-recommendation-min-memory-mb=32
+    - --recommender-interval=2m
   # The chart sets none. The CPU is the VPA's own manifests'. Memory is
   # requested as it is limited, so the recommender is not the first evicted
   # when a node runs short; it grows with the number of pods it tracks. The

@@ -44,6 +44,11 @@ the recommender's `--pod-recommendation-min-cpu-millicores` and
 are more than many small pods use, and a recommendation at that floor would
 raise their requests rather than follow their usage.
 
+It recomputes recommendations, and samples pods' usage, every 2 minutes
+(`--recommender-interval`) rather than the default minute. That halves how often
+each `VerticalPodAutoscaler`'s status is written, and so how often anything
+copying it, such as k8sbot observing it into ConfigHub, writes too.
+
 ## What the package changes
 
 The chart runs the recommender as a non-root user with a `RuntimeDefault`
