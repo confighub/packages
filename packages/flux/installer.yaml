@@ -3,9 +3,9 @@ kind: Package
 metadata:
   name: flux
   annotations:
-    packages.confighub.com/upstream-version: v2.10.1
+    packages.confighub.com/upstream-version: v2.10.2
 installerMetadata:
-  version: v0.1.0
+  version: v0.1.1
 spec:
   bases:
     - name: default

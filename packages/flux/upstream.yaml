@@ -3,6 +3,6 @@
 type: github-release
 repo: fluxcd/flux2
 # The upstream version this package vendors. Set by tools/update.
-version: v2.10.1
+version: v2.10.2
 # The namespace upstream installs into, which tools/test renders with.
 namespace: flux-system
