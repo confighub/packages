@@ -1,0 +1,122 @@
+apiVersion: installer.confighub.com/v1alpha1
+kind: Package
+metadata:
+  name: agent-substrate
+  annotations:
+    packages.confighub.com/upstream-version: v1.0.1
+installerMetadata:
+  version: v0.1.0
+  kubeVersion: ">= 1.36"
+spec:
+  bases:
+    - name: default
+      path: bases/default
+      default: true
+      description: |
+        Agent Substrate's control plane with the gVisor sandbox class and
+        the bundled PostgreSQL: what upstream's ate-setup installs on a
+        cluster that is not kind, from the images of the release. Upstream
+        installs into the ate-system and podcertificate-controller-system
+        namespaces, and its manifests name them throughout, so install
+        with --namespace ate-system. The signing keys are not part of the
+        package: see the README.
+  components:
+    - name: aws
+      path: components/aws
+      description: |
+        For Amazon EKS: snapshots in S3, in the Region given as the
+        aws_region input, and the image credential provider of the EKS
+        optimized Amazon Linux 2023 AMI.
+      transformers:
+        - toolchain: Kubernetes/YAML
+          whereResource: "ConfigHub.ResourceType IN ('apps/v1/Deployment', 'apps/v1/DaemonSet')"
+          description: Set the Region of the snapshot bucket.
+          invocations:
+            - name: yq-i
+              args: ['(.spec.template.spec.initContainers[] | select(.name == "objectstore-plugin") | .env[] | select(.name == "AWS_REGION") | .value) = "{{ .Inputs.aws_region }}"']
+    - name: external-secrets
+      path: components/external-secrets
+      description: |
+        The signing keys as ExternalSecrets, read from the secret store
+        named by the secret_store_name and secret_store_kind inputs, under
+        the path given as secret_key_prefix.
+      externalRequires:
+        - kind: CRD
+          name: externalsecrets.external-secrets.io
+      transformers:
+        - toolchain: Kubernetes/YAML
+          whereResource: "ConfigHub.ResourceType = 'external-secrets.io/v1/ExternalSecret'"
+          description: Point the ExternalSecrets at the secret store and the path the keys are under.
+          invocations:
+            - name: yq-i
+              args: ['.spec.secretStoreRef.name = "{{ .Inputs.secret_store_name }}" | .spec.secretStoreRef.kind = "{{ .Inputs.secret_store_kind }}" | .spec.dataFrom[0].extract.key = "{{ .Inputs.secret_key_prefix }}/" + .metadata.namespace + "/" + .metadata.name']
+  inputs:
+    - name: service_account_issuer
+      type: string
+      default: https://kubernetes.default.svc.cluster.local
+      prompt: "Issuer of the cluster's ServiceAccount tokens"
+      description: |
+        The iss claim of the cluster's ServiceAccount tokens, which
+        ate-api-server accepts as logins:
+        kubectl get --raw /.well-known/openid-configuration | jq -r .issuer
+        The default is that of a cluster that serves its own keys, such as
+        kind. On EKS and GKE it is a public https URL.
+    - name: snapshot_location
+      type: string
+      default: ""
+      prompt: "Object storage URI for actor snapshots (s3://BUCKET/ or gs://BUCKET/)"
+      description: |
+        Where ate-api-server stores actor snapshots. ate-api-server does not
+        start without one.
+    - name: ingress_allowed_spiffe_ids
+      type: string
+      default: ""
+      prompt: "SPIFFE IDs of the clients that may reach actors (comma-separated)"
+      description: |
+        Exact SPIFFE IDs of the clients the ingress router lets reach actors;
+        a listed client may reach any actor. Empty lets none. A pod's is
+        spiffe://cluster.local/ns/<namespace>/sa/<service account>.
+    - name: aws_region
+      type: string
+      default: us-east-1
+      prompt: "AWS Region of the snapshot bucket (aws component)"
+    - name: secret_store_name
+      type: string
+      default: agent-substrate
+      prompt: "Secret store the signing keys are read from (external-secrets component)"
+    - name: secret_store_kind
+      type: enum
+      options: [ClusterSecretStore, SecretStore]
+      default: ClusterSecretStore
+      prompt: "Kind of that secret store (external-secrets component)"
+      description: |
+        A SecretStore has to exist in both namespaces, ate-system and
+        podcertificate-controller-system.
+    - name: secret_key_prefix
+      type: string
+      default: /agent-substrate
+      prompt: "Path the keys are under in the secret store (external-secrets component)"
+      description: |
+        Each key is read from <prefix>/<namespace>/<secret name>.
+  transformers:
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'v1/ConfigMap'"
+      description: Set the ServiceAccount token issuer and the snapshot location.
+      invocations:
+        - name: yq-i
+          args: ['(select(.metadata.name == "ate-api-authentication") | .data."authentication.yaml") |= (from_yaml | .jwtProviders[0].issuer = "{{ .Inputs.service_account_issuer }}"{{ if ne .Inputs.service_account_issuer "https://kubernetes.default.svc.cluster.local" }} | del(.jwtProviders[0].certificateAuthorityFile) | del(.jwtProviders[0].discoveryTokenFile){{ end }} | to_yaml)']
+        - name: yq-i
+          args: ['(select(.metadata.name == "ate-api-server-envvars") | .data.ATE_API_SNAPSHOT_LOCATION) = "{{ .Inputs.snapshot_location }}"']
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Set the clients the ingress router lets reach actors.
+      invocations:
+        - name: yq-i
+          args: ['(select(.metadata.name == "atenet-router") | .spec.template.spec.containers[] | select(.name == "atenet-router") | .args) |= map(select(test("^--ingress-allowed-spiffe-ids=") | not)) + ["--ingress-allowed-spiffe-ids={{ .Inputs.ingress_allowed_spiffe_ids }}"]']
+  validators:
+    - toolchain: Kubernetes/YAML
+      description: Default validators applied at the end of every render.
+      invocations:
+        - name: vet-schemas
+        - name: vet-merge-keys
+        - name: vet-format
