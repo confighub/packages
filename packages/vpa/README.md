@@ -38,10 +38,16 @@ requests is made in the configuration, from the recommendation.
 The recommender reads usage from the resource metrics API, so the cluster
 needs metrics-server, which the package does not install.
 
-It does not recommend below 25m of CPU and 250Mi of memory per pod, the
-recommender's defaults. For smaller pods, lower them with its
-`--pod-recommendation-min-cpu-millicores` and
-`--pod-recommendation-min-memory-mb` arguments.
+It does not recommend below 10m of CPU and 32Mi of memory per pod, set with
+the recommender's `--pod-recommendation-min-cpu-millicores` and
+`--pod-recommendation-min-memory-mb` arguments. Its defaults, 25m and 250Mi,
+are more than many small pods use, and a recommendation at that floor would
+raise their requests rather than follow their usage.
+
+It recomputes recommendations, and samples pods' usage, every 2 minutes
+(`--recommender-interval`) rather than the default minute. That halves how often
+each `VerticalPodAutoscaler`'s status is written, and so how often anything
+copying it, such as k8sbot observing it into ConfigHub, writes too.
 
 ## What the package changes
 
