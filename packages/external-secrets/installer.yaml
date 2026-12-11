@@ -1,0 +1,107 @@
+apiVersion: installer.confighub.com/v1alpha1
+kind: Package
+metadata:
+  name: external-secrets
+  annotations:
+    packages.confighub.com/upstream-version: 2.15.0
+installerMetadata:
+  version: v0.1.0
+spec:
+  bases:
+    - name: default
+      path: bases/default
+      default: true
+      description: |
+        The External Secrets Operator, as its Helm chart installs it with the
+        values in values.yaml: the controller, the webhook and the certificate
+        controller, their RBAC, the webhook's Service, Secret and
+        ValidatingWebhookConfigurations, and the CRDs. Hardened to pass
+        ConfigHub's guardrails. Installs into the external-secrets namespace.
+        Access to a secret store is not part of the package: the operator's
+        ServiceAccount, external-secrets, is given it outside, and the
+        SecretStores are the installer's own.
+  transformers:
+    - toolchain: Kubernetes/YAML
+      whereResource: ""
+      description: Set the namespace on every namespaced resource and on RBAC subjects.
+      invocations:
+        - name: set-namespace
+          args: ["{{ .Namespace }}"]
+    # The ValidatingWebhookConfigurations name the webhook's Service by its
+    # namespace.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'admissionregistration.k8s.io/v1/ValidatingWebhookConfiguration'"
+      description: Point the webhook configurations at the Service in the install namespace.
+      invocations:
+        - name: set-yq
+          args: ['.webhooks[].clientConfig.service.namespace = "{{ .Namespace }}"']
+    # The certificate controller and the webhook are told where the webhook's
+    # Service and Secret are, and the name its certificate is for.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Name the install namespace in the arguments that carry it.
+      invocations:
+        - name: set-yq
+          args: ['(.spec.template.spec.containers[].args[] | select(test("^--(service-namespace|secret-namespace)="))) |= sub("=.*$", "={{ .Namespace }}")']
+        - name: set-yq
+          args: ['(.spec.template.spec.containers[].args[] | select(test("^--dns-name="))) |= sub("=.*$", "=external-secrets-webhook.{{ .Namespace }}.svc")']
+    # Every container falls back to its log for a termination message, so a
+    # crash says why in the pod's status.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment'"
+      description: Termination messages fall back to the container log.
+      invocations:
+        - name: set-yq
+          args: ['.spec.template.spec.containers[].terminationMessagePolicy = "FallbackToLogsOnError"']
+    # The operator's pods meet the restricted Pod Security Standard, so the
+    # namespace enforces it, rather than the baseline that
+    # set-pod-security-defaults enforces when the label is missing. The
+    # function sets the other labels.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
+      description: Pod Security labels for the namespace, enforcing restricted.
+      invocations:
+        - name: set-label
+          args: ["pod-security.kubernetes.io/enforce", "restricted"]
+        - name: set-pod-security-defaults
+    # Exceptions to ConfigHub guardrails that the operator's design requires,
+    # each with the reason.
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/ClusterRole' AND ConfigHub.ResourceNameWithoutScope = 'external-secrets-controller'"
+      description: Guardrail exception for the controller's ClusterRole.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-secrets-access
+            - "The controller's purpose: it writes the Secrets that ExternalSecrets describe, in any namespace, and reads the Secrets that SecretStores name for credentials"
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-secrets-cluster-wide
+            - "ExternalSecrets and SecretStores can be in any namespace, so the controller reads and writes Secrets in all of them"
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'rbac.authorization.k8s.io/v1/ClusterRole' AND ConfigHub.ResourceNameWithoutScope = 'external-secrets-cert-controller'"
+      description: Guardrail exception for the certificate controller's ClusterRole.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-secrets-access
+            - "The certificate controller keeps the webhook's serving certificate in the Secret external-secrets-webhook, the only Secret it may write, and finds it by watching Secrets"
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/rbac-secrets-cluster-wide
+            - "The chart grants the certificate controller its watch on Secrets with a ClusterRole, though it needs only the webhook's Secret in its own namespace"
+    - toolchain: Kubernetes/YAML
+      whereResource: "ConfigHub.ResourceType = 'apps/v1/Deployment' AND ConfigHub.ResourceName = '{{ .Namespace }}/external-secrets-webhook'"
+      description: Guardrail exception for the webhook Deployment.
+      invocations:
+        - name: set-annotation
+          args:
+            - exceptions.guardrails.confighub.com/service-account-token
+            - "The webhook does not start without the token: it loads its in-cluster configuration from it, though no role is bound to its ServiceAccount"
+  validators:
+    - toolchain: Kubernetes/YAML
+      description: Default validators applied at the end of every render.
+      invocations:
+        - name: vet-schemas
+        - name: vet-merge-keys
+        - name: vet-format

@@ -1,0 +1,33 @@
+# Nothing reaches the pods in the operator's namespace but what the next
+# policy allows. Traffic from a pod's own node, such as the kubelet's probes,
+# is always allowed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: external-secrets
+spec:
+  podSelector: {}
+  policyTypes:
+    - Ingress
+---
+# The API server calls the validating webhook on 10250, from addresses a
+# policy cannot name, such as a managed control plane's, so the port is open
+# to any source.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-webhook
+  namespace: external-secrets
+  annotations:
+    exceptions.guardrails.confighub.com/netpol-no-allow-all-ingress: The API server calls the webhook on 10250 from addresses a policy cannot name, such as a managed control plane's; no other port is open
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: external-secrets-webhook
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 10250

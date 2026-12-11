@@ -1,0 +1,44 @@
+# The values update.sh renders the chart with. Only what the chart's defaults
+# get wrong for a package; everything else is the chart's default.
+
+# The chart leaves the controller's health server off. With the probes on, the
+# controller serves /healthz and /readyz on 8082, as the webhook and the
+# certificate controller do on 8081 by default.
+livenessProbe:
+  enabled: true
+readinessProbe:
+  enabled: true
+
+# The chart sets no resources. Memory is limited to what is requested, so the
+# operator is not the first evicted when a node runs short. The controller
+# caches the ExternalSecrets and the Secrets it manages, and gets the most.
+# The ephemeral storage is for the containers' logs.
+resources:
+  requests:
+    cpu: 20m
+    memory: 256Mi
+    ephemeral-storage: 100Mi
+  limits:
+    cpu: "1"
+    memory: 256Mi
+    ephemeral-storage: 1Gi
+webhook:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 128Mi
+      ephemeral-storage: 100Mi
+    limits:
+      cpu: "1"
+      memory: 128Mi
+      ephemeral-storage: 1Gi
+certController:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 128Mi
+      ephemeral-storage: 100Mi
+    limits:
+      cpu: "1"
+      memory: 128Mi
+      ephemeral-storage: 1Gi
