@@ -8,6 +8,7 @@ kind: ServiceAccount
 metadata:
   name: operator
   namespace: tailscale
+
 ---
 # Source: tailscale-operator/templates/proxy-rbac.yaml
 # Copyright (c) Tailscale Inc & contributors
@@ -21,6 +22,7 @@ kind: ServiceAccount
 metadata:
   name: proxies
   namespace: tailscale
+
 ---
 # Source: tailscale-operator/templates/tailscale.com_connectors.yaml
 apiVersion: apiextensions.k8s.io/v1
@@ -6791,6 +6793,7 @@ rules:
 - apiGroups: ["admissionregistration.k8s.io"]
   resources: ["validatingadmissionpolicies", "validatingadmissionpolicybindings"]
   verbs: ["list", "create", "delete", "update", "get", "watch"]
+
 ---
 # Source: tailscale-operator/templates/operator-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -6805,6 +6808,7 @@ roleRef:
   kind: ClusterRole
   name: tailscale-operator
   apiGroup: rbac.authorization.k8s.io
+
 ---
 # Source: tailscale-operator/templates/operator-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -6838,6 +6842,7 @@ rules:
 - apiGroups: ["monitoring.coreos.com"]
   resources: ["servicemonitors"]
   verbs: ["get", "list", "update", "create", "delete"]
+
 ---
 # Source: tailscale-operator/templates/operator-rbac.yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -6853,6 +6858,7 @@ roleRef:
   kind: Role
   name: operator
   apiGroup: rbac.authorization.k8s.io
+
 ---
 # Source: tailscale-operator/templates/deployment.yaml
 # Copyright (c) Tailscale Inc & contributors
@@ -6882,7 +6888,7 @@ spec:
             secretName: operator-oauth
       containers:
         - name: operator
-          image: ghcr.io/tailscale/k8s-operator:v1.106.4
+          image: ghcr.io/tailscale/k8s-operator:v1.106.5
           imagePullPolicy: IfNotPresent
           env:
             - name: OPERATOR_INITIAL_TAGS
@@ -6910,7 +6916,7 @@ spec:
             - name: CLIENT_SECRET_FILE
               value: /oauth/client_secret
             - name: PROXY_IMAGE
-              value: ghcr.io/tailscale/tailscale:v1.106.4
+              value: ghcr.io/tailscale/tailscale:v1.106.5
             - name: PROXY_TAGS
               value: tag:k8s
             - name: APISERVER_PROXY
@@ -6933,6 +6939,7 @@ spec:
               readOnly: true
       nodeSelector:
         kubernetes.io/os: linux
+
 ---
 # Source: tailscale-operator/templates/ingressclass.yaml
 apiVersion: networking.k8s.io/v1
@@ -6943,6 +6950,7 @@ metadata:
 spec:
   controller: tailscale.com/ts-ingress # controller name currently can not be changed
   # parameters: {} # currently no parameters are supported
+
 ---
 # Source: tailscale-operator/templates/apiserverproxy-rbac.yaml
 # Copyright (c) Tailscale Inc & contributors
@@ -6950,6 +6958,8 @@ spec:
 
 # If old setting used, enable both old (operator) and new (ProxyGroup) workflows.
 # If new setting used, enable only new workflow.
+
+
 ---
 # Source: tailscale-operator/templates/oauth-secret.yaml
 # Copyright (c) Tailscale Inc & contributors
