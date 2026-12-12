@@ -42,3 +42,10 @@ certController:
       cpu: "1"
       memory: 128Mi
       ephemeral-storage: 1Gi
+
+# Two of the CRDs are larger than the 262144 bytes an annotation may hold, so
+# a client-side apply, which records the object in an annotation, fails. Argo
+# CD applies a resource with this annotation server-side.
+crds:
+  annotations:
+    argocd.argoproj.io/sync-options: ServerSideApply=true

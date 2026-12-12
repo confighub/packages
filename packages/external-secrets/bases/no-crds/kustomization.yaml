@@ -1,0 +1,8 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  # The chart as update.sh renders it, without its CRDs: the controller, the
+  # webhook and the certificate controller, their RBAC, and the webhook's
+  # Service, Secret and ValidatingWebhookConfigurations.
+  - upstream/external-secrets.yaml

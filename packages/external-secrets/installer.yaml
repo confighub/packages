@@ -5,7 +5,7 @@ metadata:
   annotations:
     packages.confighub.com/upstream-version: 2.15.0
 installerMetadata:
-  version: v0.1.0
+  version: v0.2.0
 spec:
   bases:
     - name: default
@@ -16,10 +16,49 @@ spec:
         values in values.yaml: the controller, the webhook and the certificate
         controller, their RBAC, the webhook's Service, Secret and
         ValidatingWebhookConfigurations, and the CRDs. Hardened to pass
-        ConfigHub's guardrails. Installs into the external-secrets namespace.
+        ConfigHub's guardrails, except for the Namespace's Pod Security
+        labels and the NetworkPolicies, which are components. Installs into the external-secrets namespace.
         Access to a secret store is not part of the package: the operator's
         ServiceAccount, external-secrets, is given it outside, and the
         SecretStores are the installer's own.
+    - name: no-crds
+      path: bases/no-crds
+      description: |
+        The default base without the CRDs, for a cluster whose External
+        Secrets CRDs are installed and upgraded some other way. The CRDs must
+        be those of the chart version this package installs.
+      externalRequires:
+        - kind: CRD
+          name: externalsecrets.external-secrets.io
+        - kind: CRD
+          name: secretstores.external-secrets.io
+        - kind: CRD
+          name: clustersecretstores.external-secrets.io
+  components:
+    - name: network-policies
+      path: components/network-policies
+      description: |
+        NetworkPolicies that deny ingress to the namespace's pods except on
+        10250, where the API server calls the webhook. The metrics ports are
+        closed. Leave it out where the cluster's network policy is set some
+        other way.
+    - name: pod-security
+      path: components/pod-security
+      description: |
+        Pod Security labels on the Namespace, enforcing the restricted Pod
+        Security Standard, which the operator's pods meet. Leave it out where
+        the labels are set some other way, such as a function run over every
+        Namespace in ConfigHub or a policy on the cluster.
+      transformers:
+        - toolchain: Kubernetes/YAML
+          whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
+          description: Pod Security labels for the namespace, enforcing restricted.
+          invocations:
+            # set-pod-security-defaults sets the labels that are missing, and
+            # would enforce baseline if this one were.
+            - name: set-label
+              args: ["pod-security.kubernetes.io/enforce", "restricted"]
+            - name: set-pod-security-defaults
   transformers:
     - toolchain: Kubernetes/YAML
       whereResource: ""
@@ -53,17 +92,6 @@ spec:
       invocations:
         - name: set-yq
           args: ['.spec.template.spec.containers[].terminationMessagePolicy = "FallbackToLogsOnError"']
-    # The operator's pods meet the restricted Pod Security Standard, so the
-    # namespace enforces it, rather than the baseline that
-    # set-pod-security-defaults enforces when the label is missing. The
-    # function sets the other labels.
-    - toolchain: Kubernetes/YAML
-      whereResource: "ConfigHub.ResourceType = 'v1/Namespace'"
-      description: Pod Security labels for the namespace, enforcing restricted.
-      invocations:
-        - name: set-label
-          args: ["pod-security.kubernetes.io/enforce", "restricted"]
-        - name: set-pod-security-defaults
     # Exceptions to ConfigHub guardrails that the operator's design requires,
     # each with the reason.
     - toolchain: Kubernetes/YAML
