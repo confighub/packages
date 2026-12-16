@@ -4,6 +4,6 @@ type: helm
 repo: https://pkgs.tailscale.com/helmcharts
 chart: tailscale-operator
 # The chart version this package vendors. Set by tools/update.
-version: 1.106.5
+version: 1.106.6
 # The namespace upstream installs into, which tools/test renders with.
 namespace: tailscale

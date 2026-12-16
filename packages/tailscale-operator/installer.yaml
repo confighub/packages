@@ -3,9 +3,9 @@ kind: Package
 metadata:
   name: tailscale-operator
   annotations:
-    packages.confighub.com/upstream-version: 1.106.5
+    packages.confighub.com/upstream-version: 1.106.6
 installerMetadata:
-  version: v0.1.4
+  version: v0.1.5
 spec:
   bases:
     - name: default
