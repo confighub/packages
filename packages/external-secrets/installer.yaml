@@ -3,9 +3,9 @@ kind: Package
 metadata:
   name: external-secrets
   annotations:
-    packages.confighub.com/upstream-version: 2.15.0
+    packages.confighub.com/upstream-version: 3.0.0
 installerMetadata:
-  version: v0.2.0
+  version: v1.0.0
 spec:
   bases:
     - name: default
