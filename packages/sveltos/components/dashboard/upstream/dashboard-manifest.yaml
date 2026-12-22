@@ -51,6 +51,8 @@ rules:
       - clusterconfigurations
       - clusterprofiles
       - clusterprofiles/status
+      - clusterpromotions
+      - clusterpromotions/status
       - clusterreports
       - clustersummaries
       - clustersummaries/status
@@ -160,7 +162,7 @@ spec:
               valueFrom:
                 resourceFieldRef:
                   resource: limits.memory
-          image: projectsveltos/ui-backend:v1.18.0
+          image: projectsveltos/ui-backend:v1.19.0
           livenessProbe:
             failureThreshold: 3
             httpGet:
@@ -223,6 +225,7 @@ rules:
   - apiGroups:
       - config.projectsveltos.io
     resources:
+      - clusterpromotions
       - clustersummaries
     verbs:
       - get
@@ -279,6 +282,7 @@ rules:
       - config.projectsveltos.io
     resources:
       - clusterprofiles
+      - clusterpromotions
       - clustersummaries
       - profiles
     verbs:
@@ -316,8 +320,8 @@ spec:
       containers:
         - env:
             - name: VITE_APP_VERSION
-              value: v1.18.0
-          image: docker.io/projectsveltos/dashboard:v1.18.0
+              value: v1.19.0
+          image: docker.io/projectsveltos/dashboard:v1.19.1
           name: dashboard
           ports:
             - containerPort: 5173
@@ -343,7 +347,7 @@ spec:
             - sh
             - -c
             - cp -R /app/dist/. /work/
-          image: docker.io/projectsveltos/dashboard:v1.18.0
+          image: docker.io/projectsveltos/dashboard:v1.19.1
           name: copy-dist
           securityContext:
             allowPrivilegeEscalation: false

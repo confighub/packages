@@ -3,9 +3,9 @@ kind: Package
 metadata:
   name: sveltos
   annotations:
-    packages.confighub.com/upstream-version: v1.18.0
+    packages.confighub.com/upstream-version: v1.19.0
 installerMetadata:
-  version: v0.1.0
+  version: v0.2.0
 spec:
   bases:
     - name: default
